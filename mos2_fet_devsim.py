@@ -42,13 +42,14 @@ class MoS2FETConfig:
     kappa_ch: float = 6.0      # Out-of-plane dielectric constant of MoS2
 
     # --- Semiconductor & Transport Properties ---
-    mu_n: float = 35.0         # Low-field mobility (cm^2 / V*s)
-    N_doping: float = 1.0e18   # Contact / channel doping (cm^-3)
-    sheet_doping: float = 7.0e10  # Monolayer donor density (cm^-2)
+    mu_n: float = 30.0         # Low-field mobility (cm^2 / V*s) [slide: 30]
+    N_doping: float = 1.5e18   # Contact / channel doping (cm^-3) [slide: 1.5e18]
+    sheet_doping: float = 1.05e11  # Monolayer donor density (cm^-2) = N_doping * t_ch [slide: 1.5e18 * 0.7nm]
     effective_mass: float = 0.5
     valley_degeneracy: int = 2
     spin_degeneracy: int = 2
-    bandgap_ev: float = 1.8
+    bandgap_ev: float = 1.8    # [slide: Eg = 1.8 eV]
+    electron_affinity_ev: float = 4.0  # [slide: chi = 4.0 eV]
     n_intrinsic: float = 1.0e8 # Intrinsic carrier density (cm^-3)
     T_kelvin: float = 300.0    # Temperature (K)
     vsat_cm_s: float = 0.0     # Saturation velocity in cm/s (0.0 = constant mobility baseline)

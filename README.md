@@ -33,6 +33,9 @@ cd src && source ../bin/activate && python mos2_fet_devsim.py --iv --vdw-contact
 
 # Export device to VTK intermediate (.vtm/.vtu) and render geometry to human-readable PNG and vector SVG
 cd src && source ../bin/activate && python mos2_fet_devsim.py --plot-geometry
+
+# Build the self-contained HTML slide deck (embeds all DEVSIM figures as base64)
+cd src && source ../bin/activate && python build_presentation.py
 ```
 
 Running `python mos2_fet_devsim.py` executes the complete fallback-free validation sequence:
@@ -412,7 +415,7 @@ $$
 The frozen comparison package exported to `comsol_devsim_baseline.json` records:
 
 1. Geometry and dimensions: 10 nm channel, 15 nm source/drain extensions, 0.7 nm MoS₂ numerical thickness, 3 nm HfO₂, 10 nm SiO₂ substrate, and planar top-gate / vertical source-drain contact coordinates.
-2. Material constants: temperature ($300\ \mathrm{K}$), permittivities ($\kappa_{\mathrm{ox}}=20$, $\kappa_{\mathrm{box}}=3.9$, $\kappa_{\mathrm{ch}}=6$), mobility ($35\ \mathrm{cm^2/(V\cdot s)}$), sheet doping ($7\times 10^{10}\ \mathrm{cm^{-2}}$), effective mass ($0.5\,m_0$), $N_{2D}$, and work-function difference ($0\ \mathrm{eV}$).
+2. Material constants: temperature ($300\ \mathrm{K}$), permittivities ($\kappa_{\mathrm{ox}}=20$, $\kappa_{\mathrm{box}}=3.9$, $\kappa_{\mathrm{ch}}=6$), mobility ($30\ \mathrm{cm^2/(V\cdot s)}$, COMSOL-slide aligned), sheet doping ($1.05\times 10^{11}\ \mathrm{cm^{-2}}$, equivalent to $N_D = 1.5\times 10^{18}\ \mathrm{cm^{-3}}$ over $t_{\mathrm{ch}} = 0.7\ \mathrm{nm}$), effective mass ($0.5\,m_0$), $N_{2D}$, and work-function difference ($0\ \mathrm{eV}$).
 3. Physics: electrostatics, Scharfetter–Gummel electron continuity, ideal ohmic contacts ($R_c = 0$), and identical bias definitions.
 4. Mesh policy: coarse ($555$ solved nodes), medium ($2233$ solved nodes), and fine ($8003$ solved nodes) meshes with documented refinement locations and convergence metrics.
 5. Solver tolerances: absolute/relative residual targets, continuation step limits, and convergence criteria.
