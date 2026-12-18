@@ -32,19 +32,19 @@ class MoS2FETConfig:
     # --- Device Geometry (nanometers) ---
     L_ch_nm: float = 10.0      # Channel length (sub-10 nm benchmark)
     L_c_nm: float = 15.0       # Source/Drain contact length
-    t_ch_nm: float = 0.7       # Monolayer MoS2 thickness (~0.65 - 0.7 nm)
+    t_ch_nm: float = 0.65      # Monolayer MoS2 thickness (~0.65 nm)
     t_ox_nm: float = 3.0       # Top gate dielectric (HfO2) thickness
     t_box_nm: float = 10.0     # Buried oxide (SiO2) substrate thickness
 
     # --- Dielectric Constants (Relative Permittivity) ---
     kappa_ox: float = 20.0     # High-k top oxide (HfO2)
     kappa_box: float = 3.9     # Buried substrate (SiO2)
-    kappa_ch: float = 6.0      # Out-of-plane dielectric constant of MoS2
+    kappa_ch: float = 3.5      # Out-of-plane dielectric constant of monolayer MoS2 (eps_perp ~ 3-4, not bulk ~15)
 
     # --- Semiconductor & Transport Properties ---
     mu_n: float = 30.0         # Low-field mobility (cm^2 / V*s) [slide: 30]
     N_doping: float = 1.5e18   # Contact / channel doping (cm^-3) [slide: 1.5e18]
-    sheet_doping: float = 1.05e11  # Monolayer donor density (cm^-2) = N_doping * t_ch [slide: 1.5e18 * 0.7nm]
+    sheet_doping: float = 9.75e10  # Monolayer donor density (cm^-2) = N_doping * t_ch [1.5e18 * 0.65nm]
     effective_mass: float = 0.5
     valley_degeneracy: int = 2
     spin_degeneracy: int = 2
@@ -70,6 +70,7 @@ class MoS2FETConfig:
     vgs_max: float = 1.00      # Gate sweep stop (V)
     vgs_step: float = 0.05     # Gate sweep step (V)
     mesh_scale: float = 1.0    # Mesh spacing multiplier (2.0=coarse, 1.0=medium, 0.5=fine)
+    crossed_diagonals: bool = True  # Use crossed (alternating) diagonal triangulation to eliminate directional bias
     equilibrium_only: bool = True
 
 
@@ -144,10 +145,305 @@ class MoS2FETSimulation:
                 name="V_gate", value=val
             )
 
+    def _compute_grid_lines(self):
+        """Computes the exact x and y grid line positions from the mesh line definitions.
+
+        Replicates DEVSIM's internal mesh-line spacing algorithm so we can reconstruct
+        the tensor-product grid and build a Gmsh mesh with controlled diagonal directions.
+        """
+        nm = 1.0e-7
+        s = float(self.cfg.mesh_scale)
+        L_ch = self.cfg.L_ch_nm * nm
+        L_c = self.cfg.L_c_nm * nm
+        t_ch = self.cfg.t_ch_nm * nm
+        t_ox = self.cfg.t_ox_nm * nm
+        t_gate = 1.0 * nm
+        t_box = self.cfg.t_box_nm * nm
+        x_pad = 1.0 * nm
+
+        # X mesh lines: (position, positive_spacing)
+        x_specs = [
+            (-L_c - x_pad, 1.0 * nm * s),
+            (-L_c, 2.0 * nm * s),
+            (-1.0 * nm, 0.4 * nm * s),
+            (0.0, 0.25 * nm * s),
+            (L_ch, 0.25 * nm * s),
+            (L_ch + 1.0 * nm, 0.4 * nm * s),
+            (L_ch + L_c, 2.0 * nm * s),
+            (L_ch + L_c + x_pad, 1.0 * nm * s),
+        ]
+        # Y mesh lines: (position, positive_spacing)
+        y_specs = [
+            (-t_box, 2.0 * nm * s),
+            (0.0, 0.2 * nm * s),
+            (t_ch, 0.2 * nm * s),
+            (t_ch + t_ox, 0.6 * nm * s),
+            (t_ch + t_ox + t_gate, 0.6 * nm * s),
+        ]
+
+        def expand_lines(specs):
+            """Expand mesh line specs into sorted unique positions.
+
+            DEVSIM's add_2d_mesh_line(pos, ns, ps) places lines at pos and fills
+            both forward (at ps) and backward (at ns) until adjacent lines.
+            The original code only passes ps, so ns defaults to ps.
+            """
+            sorted_specs = sorted(specs, key=lambda sp: sp[0])
+            positions = set()
+            for i, (pos, ps) in enumerate(sorted_specs):
+                positions.add(round(float(pos), 12))
+                ps_f = float(ps)
+                # Fill forward from this line to the next
+                if i < len(sorted_specs) - 1:
+                    next_pos = float(sorted_specs[i + 1][0])
+                    p = float(pos)
+                    while p + ps_f < next_pos - ps_f * 0.01:
+                        p += ps_f
+                        positions.add(round(p, 12))
+                # Fill backward from this line to the previous
+                if i > 0:
+                    prev_pos = float(sorted_specs[i - 1][0])
+                    p = float(pos)
+                    while p - ps_f > prev_pos + ps_f * 0.01:
+                        p -= ps_f
+                        positions.add(round(p, 12))
+            return sorted(positions)
+
+        x_lines = expand_lines(x_specs)
+        y_lines = expand_lines(y_specs)
+        return x_lines, y_lines
+
+    def _build_gmsh_crossed_mesh(self):
+        """Builds a DEVSIM device using a Gmsh-format mesh with crossed (alternating) diagonals.
+
+        Preserves the exact same node positions, regions, contacts, and interfaces
+        as the native 2D mesh, but replaces the uniform UL->LR diagonal with an
+        alternating pattern that eliminates directional discretization bias.
+        """
+        nm = 1.0e-7
+        L_ch = self.cfg.L_ch_nm * nm
+        L_c = self.cfg.L_c_nm * nm
+        t_ch = self.cfg.t_ch_nm * nm
+        t_ox = self.cfg.t_ox_nm * nm
+        t_gate = 1.0 * nm
+        t_box = self.cfg.t_box_nm * nm
+
+        x_lines, y_lines = self._compute_grid_lines()
+
+        # Region definitions: (name, material, xlo, xhi, ylo, yhi)
+        # Ambient is the complement of all other regions — handled by excluding
+        # interior region nodes from the ambient element set.
+        region_defs = [
+            ("substrate", "SiO2", -L_c, L_ch + L_c, -t_box, 0.0),
+            ("channel", "MoS2", -L_c, L_ch + L_c, 0.0, t_ch),
+            ("gate_oxide", "HfO2", -L_c, L_ch + L_c, t_ch, t_ch + t_ox),
+            ("gate_electrode", "Metal", -L_c, L_ch + L_c, t_ch + t_ox, t_ch + t_ox + t_gate),
+        ]
+        # Ambient fills the outer bounding box minus the interior regions
+
+        # Build global coordinate list and per-region node maps
+        all_coords = []  # flat list: x0, y0, 0, x1, y1, 0, ...
+        coord_index_map = {}  # (x, y) -> global coordinate index
+
+        def get_or_add_coord(x, y):
+            key = (round(x, 12), round(y, 12))
+            if key in coord_index_map:
+                return coord_index_map[key]
+            idx = len(coord_index_map)
+            coord_index_map[key] = idx
+            all_coords.extend([float(x), float(y), 0.0])
+            return idx
+
+        # Physical names: regions first (including ambient), then contacts, then interfaces
+        physical_names = []
+        region_phys_idx = {}
+        # Ambient is first in the list
+        region_phys_idx["ambient"] = len(physical_names)
+        physical_names.append("ambient")
+        for rname, _, _, _, _, _ in region_defs:
+            region_phys_idx[rname] = len(physical_names)
+            physical_names.append(rname)
+
+        # Contact definitions: (name, region, xlo, xhi, ylo, yhi)
+        contact_defs = [
+            ("source", "channel", -L_c, -L_c, 0.0, t_ch),
+            ("drain", "channel", L_ch + L_c, L_ch + L_c, 0.0, t_ch),
+            ("gate", "gate_oxide", -L_c, L_ch + L_c, t_ch + t_ox, t_ch + t_ox),
+        ]
+        contact_phys_idx = {}
+        for cname, _, _, _, _, _ in contact_defs:
+            contact_phys_idx[cname] = len(physical_names)
+            physical_names.append(cname)
+
+        # Interface definitions: (name, region0, region1, y_position)
+        interface_defs = [
+            ("channel_substrate", "channel", "substrate", 0.0),
+            ("channel_oxide", "channel", "gate_oxide", t_ch),
+        ]
+        interface_phys_idx = {}
+        for iname, _, _, _ in interface_defs:
+            interface_phys_idx[iname] = len(physical_names)
+            physical_names.append(iname)
+
+        # Build elements list (flat list of floats)
+        elements = []  # flat: etype, phys_idx, n0, n1, [n2] ...
+
+        # Phase 1: Add all coordinates and build per-region node maps
+        region_node_maps = {}
+        for rname, _, xlo, xhi, ylo, yhi in region_defs:
+            xs = [x for x in x_lines if xlo - 1e-12 <= x <= xhi + 1e-12]
+            ys = [y for y in y_lines if ylo - 1e-12 <= y <= yhi + 1e-12]
+            rmap = {}
+            for yi in ys:
+                for xi in xs:
+                    gidx = get_or_add_coord(xi, yi)
+                    rmap[(round(xi, 12), round(yi, 12))] = gidx
+            region_node_maps[rname] = rmap
+
+        # Ambient: all grid nodes (covers the full bounding box)
+        ambient_rmap = {}
+        for yi in y_lines:
+            for xi in x_lines:
+                gidx = get_or_add_coord(xi, yi)
+                ambient_rmap[(round(xi, 12), round(yi, 12))] = gidx
+        region_node_maps["ambient"] = ambient_rmap
+
+        # Phase 2: Build triangle elements with crossed diagonals
+        # Interior regions first
+        interior_rects = set()  # (global_i, global_j) pairs covered by interior regions
+        # Build global grid index lookup
+        x_line_idx = {round(x, 12): i for i, x in enumerate(x_lines)}
+        y_line_idx = {round(y, 12): j for j, y in enumerate(y_lines)}
+
+        for rname, _, xlo, xhi, ylo, yhi in region_defs:
+            xs = [x for x in x_lines if xlo - 1e-12 <= x <= xhi + 1e-12]
+            ys = [y for y in y_lines if ylo - 1e-12 <= y <= yhi + 1e-12]
+            rmap = region_node_maps[rname]
+            phys_idx = region_phys_idx[rname]
+
+            for j in range(len(ys) - 1):
+                for i in range(len(xs) - 1):
+                    x0, x1 = xs[i], xs[i + 1]
+                    y0, y1 = ys[j], ys[j + 1]
+                    # Track which global grid rectangle this is
+                    gi = x_line_idx.get(round(x0, 12), i)
+                    gj = y_line_idx.get(round(y0, 12), j)
+                    interior_rects.add((gi, gj))
+                    ll = rmap[(round(x0, 12), round(y0, 12))]
+                    lr = rmap[(round(x1, 12), round(y0, 12))]
+                    ul = rmap[(round(x0, 12), round(y1, 12))]
+                    ur = rmap[(round(x1, 12), round(y1, 12))]
+
+                    if (i + j) % 2 == 0:
+                        elements.extend([2, phys_idx, ul, lr, ll])
+                        elements.extend([2, phys_idx, ul, ur, lr])
+                    else:
+                        elements.extend([2, phys_idx, ll, ur, ul])
+                        elements.extend([2, phys_idx, ll, lr, ur])
+
+        # Ambient: only rectangles NOT covered by any interior region
+        amb_phys_idx = region_phys_idx["ambient"]
+        amb_rmap = region_node_maps["ambient"]
+        for j in range(len(y_lines) - 1):
+            for i in range(len(x_lines) - 1):
+                if (i, j) in interior_rects:
+                    continue
+                x0, x1 = x_lines[i], x_lines[i + 1]
+                y0, y1 = y_lines[j], y_lines[j + 1]
+                ll = amb_rmap[(round(x0, 12), round(y0, 12))]
+                lr = amb_rmap[(round(x1, 12), round(y0, 12))]
+                ul = amb_rmap[(round(x0, 12), round(y1, 12))]
+                ur = amb_rmap[(round(x1, 12), round(y1, 12))]
+
+                if (i + j) % 2 == 0:
+                    elements.extend([2, amb_phys_idx, ul, lr, ll])
+                    elements.extend([2, amb_phys_idx, ul, ur, lr])
+                else:
+                    elements.extend([2, amb_phys_idx, ll, ur, ul])
+                    elements.extend([2, amb_phys_idx, ll, lr, ur])
+
+        # Phase 3: Build contact edges (element type 1)
+        for cname, cregion, cxlo, cxhi, cylo, cyhi in contact_defs:
+            rmap = region_node_maps[cregion]
+            phys_idx = contact_phys_idx[cname]
+            xs = [x for x in x_lines if cxlo - 1e-12 <= x <= cxhi + 1e-12]
+            ys = [y for y in y_lines if cylo - 1e-12 <= y <= cyhi + 1e-12]
+            if cxlo == cxhi:
+                # Vertical contact (source/drain): edges along y
+                for j in range(len(ys) - 1):
+                    n0 = rmap[(round(xs[0], 12), round(ys[j], 12))]
+                    n1 = rmap[(round(xs[0], 12), round(ys[j + 1], 12))]
+                    elements.extend([1, phys_idx, n0, n1])
+            else:
+                # Horizontal contact (gate): edges along x
+                for i in range(len(xs) - 1):
+                    n0 = rmap[(round(xs[i], 12), round(ys[0], 12))]
+                    n1 = rmap[(round(xs[i + 1], 12), round(ys[0], 12))]
+                    elements.extend([1, phys_idx, n0, n1])
+
+        # Phase 4: Build interface edges
+        for iname, r0, r1, iy in interface_defs:
+            rmap0 = region_node_maps[r0]
+            rmap1 = region_node_maps[r1]
+            phys_idx = interface_phys_idx[iname]
+            xs = [x for x in x_lines if -L_c - 1e-12 <= x <= L_ch + L_c + 1e-12]
+            for i in range(len(xs) - 1):
+                x0, x1 = xs[i], xs[i + 1]
+                n0 = rmap0[(round(x0, 12), round(iy, 12))]
+                n1 = rmap0[(round(x1, 12), round(iy, 12))]
+                elements.extend([1, phys_idx, n0, n1])
+
+        # Create the Gmsh mesh
+        gmsh_mesh_name = self.mesh_name + "_gmsh"
+        devsim.create_gmsh_mesh(
+            mesh=gmsh_mesh_name,
+            coordinates=all_coords,
+            elements=elements,
+            physical_names=physical_names,
+        )
+
+        # Register regions
+        devsim.add_gmsh_region(
+            gmsh_name="ambient", mesh=gmsh_mesh_name,
+            region="ambient", material="Air",
+        )
+        for rname, material, _, _, _, _ in region_defs:
+            devsim.add_gmsh_region(
+                gmsh_name=rname, mesh=gmsh_mesh_name,
+                region=rname, material=material,
+            )
+
+        # Register contacts
+        for cname, cregion, _, _, _, _ in contact_defs:
+            devsim.add_gmsh_contact(
+                gmsh_name=cname, material="metal",
+                mesh=gmsh_mesh_name, name=cname, region=cregion,
+            )
+
+        # Register interfaces
+        for iname, r0, r1, _ in interface_defs:
+            devsim.add_gmsh_interface(
+                gmsh_name=iname, mesh=gmsh_mesh_name,
+                name=iname, region0=r0, region1=r1,
+            )
+
+        devsim.finalize_mesh(mesh=gmsh_mesh_name)
+        devsim.create_device(mesh=gmsh_mesh_name, device=self.device_name)
+
     def build_mesh(self):
-        """Generates 2D tensor mesh with dense spatial refinement in the 2D channel."""
+        """Generates 2D tensor mesh with dense spatial refinement in the 2D channel.
+
+        When crossed_diagonals=True (default), uses a Gmsh-format mesh with
+        alternating diagonal directions to eliminate directional discretization bias.
+        Otherwise, uses DEVSIM's native 2D mesh with uniform UL->LR diagonals.
+        """
         devsim.reset_devsim()
         self._circuit_initialized = False
+
+        if self.cfg.crossed_diagonals:
+            self._build_gmsh_crossed_mesh()
+            return
+
         devsim.create_2d_mesh(mesh=self.mesh_name)
 
         nm = 1.0e-7  # cm per nm
@@ -1656,9 +1952,9 @@ def identify_region_from_points(pts: np.ndarray) -> str:
         return "ambient"
     elif ymin < -0.5:
         return "substrate"
-    elif ymin >= -0.05 and ymax <= 0.75:
+    elif ymin >= -0.05 and ymax <= 0.70:
         return "channel"
-    elif ymin >= 0.65 and ymax <= 3.75:
+    elif ymin >= 0.60 and ymax <= 3.75:
         return "gate_oxide"
     elif ymin >= 3.65 and ymax <= 4.75:
         return "gate_electrode"
@@ -1711,7 +2007,7 @@ def render_vtk_device_geometry(
             "zorder": 3,
         },
         "channel": {
-            "label": r"Channel (Monolayer $\mathrm{MoS_2}$, $t=0.7\,$nm)",
+            "label": r"Channel (Monolayer $\mathrm{MoS_2}$, $t=0.65\,$nm, $\varepsilon_\perp=3.5$)",
             "facecolor": "#ffb703",
             "edgecolor": "#fb8500",
             "mesh_alpha": 0.85,
@@ -1755,7 +2051,7 @@ def render_vtk_device_geometry(
     # Plot 2: Zoomed Channel & Gate Stack
     ax_chan = axes[1]
     ax_chan.set_title(
-        r"Zoom: Monolayer $\mathrm{MoS_2}$ Channel ($t=0.7\,$nm), Extensions ($L_c=15\,$nm), and Gate Stack",
+        r"Zoom: Monolayer $\mathrm{MoS_2}$ Channel ($t=0.65\,$nm), Extensions ($L_c=15\,$nm), and Gate Stack",
         fontsize=12,
         fontweight="bold",
         pad=8,
@@ -1918,7 +2214,7 @@ def render_vtk_device_geometry(
     ax_src.set_ylabel("y position [nm]", fontsize=10)
     ax_src.grid(True, linestyle=":", alpha=0.4)
     ax_src.annotate(
-        r"5 Contact Nodes ($t_{\mathrm{ch}} = 0.7\,$nm)" + "\n" + r"Coupled to $V_{\mathrm{source,int}}$ circuit node",
+        r"5 Contact Nodes ($t_{\mathrm{ch}} = 0.65\,$nm)" + "\n" + r"Coupled to $V_{\mathrm{source,int}}$ circuit node",
         xy=(-15.0, 0.35),
         xytext=(-13.8, 1.1),
         arrowprops=dict(arrowstyle="->", color="#d90429", lw=1.4),
@@ -1935,8 +2231,8 @@ def render_vtk_device_geometry(
         color="#415a77",
     )
     ax_src.annotate(
-        r"$\mathrm{MoS_2}$ / $\mathrm{HfO_2}$ interface ($y=0.7\,$nm)",
-        xy=(-12.5, 0.7),
+        r"$\mathrm{MoS_2}$ / $\mathrm{HfO_2}$ interface ($y=0.65\,$nm)",
+        xy=(-12.5, 0.65),
         xytext=(-12.5, 1.4),
         arrowprops=dict(arrowstyle="->", color="#2d6a4f", lw=1.0),
         fontsize=8.5,
@@ -2546,12 +2842,19 @@ def export_baseline_package(
         },
         "4_mesh_policy_and_convergence": {
             "levels": mesh_convergence,
+            "diagonal_pattern": "crossed (alternating UL->LR / LL->UR)",
             "medium_to_fine_rel_diff_id": abs(
-                mesh_convergence[2]["vds1mV_id_uA_per_um"] - mesh_convergence[1]["vds1mV_id_uA_per_um"]
-            ) / max(abs(mesh_convergence[2]["vds1mV_id_uA_per_um"]), 1.0e-30),
+                mesh_convergence[5]["vds1mV_id_uA_per_um"] - mesh_convergence[4]["vds1mV_id_uA_per_um"]
+            ) / max(abs(mesh_convergence[5]["vds1mV_id_uA_per_um"]), 1.0e-30),
             "medium_to_fine_rel_diff_pot_max": abs(
-                mesh_convergence[2]["vg01_pot_max_V"] - mesh_convergence[1]["vg01_pot_max_V"]
-            ) / max(abs(mesh_convergence[2]["vg01_pot_max_V"]), 1.0e-30),
+                mesh_convergence[5]["vg01_pot_max_V"] - mesh_convergence[4]["vg01_pot_max_V"]
+            ) / max(abs(mesh_convergence[5]["vg01_pot_max_V"]), 1.0e-30),
+            "diagonal_bias_id_uniform_vs_crossed_fine": abs(
+                mesh_convergence[2]["vds1mV_id_uA_per_um"] - mesh_convergence[5]["vds1mV_id_uA_per_um"]
+            ) / max(abs(mesh_convergence[5]["vds1mV_id_uA_per_um"]), 1.0e-30),
+            "diagonal_bias_pot_uniform_vs_crossed_fine": abs(
+                mesh_convergence[2]["vg01_pot_max_V"] - mesh_convergence[5]["vg01_pot_max_V"]
+            ) / max(abs(mesh_convergence[5]["vg01_pot_max_V"]), 1.0e-30),
         },
         "5_solver_tolerances": {
             "equilibrium": {"abs_error": 1.0e-10, "rel_error": 1.0e-8, "max_iterations": 100},
@@ -2595,65 +2898,75 @@ def export_baseline_package(
 
 
 def run_mesh_convergence_study(base_config: MoS2FETConfig):
-    """Run coarse, medium, and fine mesh convergence checks for the baseline points."""
+    """Run coarse, medium, and fine mesh convergence checks for the baseline points.
+
+    Tests both uniform-diagonal and crossed-diagonal triangulations at each
+    refinement level to detect systematic directional bias that persists
+    across refinement.
+    """
     levels = [("coarse", 2.0), ("medium", 1.0), ("fine", 0.5)]
+    diagonal_modes = [("uniform", False), ("crossed", True)]
     results = []
-    for label, scale in levels:
-        cfg = MoS2FETConfig(
-            L_ch_nm=base_config.L_ch_nm,
-            L_c_nm=base_config.L_c_nm,
-            t_ch_nm=base_config.t_ch_nm,
-            t_ox_nm=base_config.t_ox_nm,
-            t_box_nm=base_config.t_box_nm,
-            kappa_ox=base_config.kappa_ox,
-            kappa_box=base_config.kappa_box,
-            kappa_ch=base_config.kappa_ch,
-            mu_n=base_config.mu_n,
-            sheet_doping=base_config.sheet_doping,
-            effective_mass=base_config.effective_mass,
-            valley_degeneracy=base_config.valley_degeneracy,
-            spin_degeneracy=base_config.spin_degeneracy,
-            bandgap_ev=base_config.bandgap_ev,
-            T_kelvin=base_config.T_kelvin,
-            Rc_Ohm_um=0.0,
-            gate_workfunction_diff=base_config.gate_workfunction_diff,
-            vds_supply=base_config.vds_supply,
-            mesh_scale=scale,
-            equilibrium_only=False,
-        )
-        sim = MoS2FETSimulation(cfg)
-        sim.build_mesh()
-        sim.setup_physics()
-        ch_nodes = len(devsim.get_node_model_values(
-            device=sim.device_name, region="channel", name="x"
-        ))
-        total_nodes = sum(
-            len(devsim.get_node_model_values(
-                device=sim.device_name, region=reg, name="x"
+
+    for diag_label, crossed in diagonal_modes:
+        for label, scale in levels:
+            cfg = MoS2FETConfig(
+                L_ch_nm=base_config.L_ch_nm,
+                L_c_nm=base_config.L_c_nm,
+                t_ch_nm=base_config.t_ch_nm,
+                t_ox_nm=base_config.t_ox_nm,
+                t_box_nm=base_config.t_box_nm,
+                kappa_ox=base_config.kappa_ox,
+                kappa_box=base_config.kappa_box,
+                kappa_ch=base_config.kappa_ch,
+                mu_n=base_config.mu_n,
+                sheet_doping=base_config.sheet_doping,
+                effective_mass=base_config.effective_mass,
+                valley_degeneracy=base_config.valley_degeneracy,
+                spin_degeneracy=base_config.spin_degeneracy,
+                bandgap_ev=base_config.bandgap_ev,
+                T_kelvin=base_config.T_kelvin,
+                Rc_Ohm_um=0.0,
+                gate_workfunction_diff=base_config.gate_workfunction_diff,
+                vds_supply=base_config.vds_supply,
+                mesh_scale=scale,
+                crossed_diagonals=crossed,
+                equilibrium_only=False,
+            )
+            sim = MoS2FETSimulation(cfg)
+            sim.build_mesh()
+            sim.setup_physics()
+            ch_nodes = len(devsim.get_node_model_values(
+                device=sim.device_name, region="channel", name="x"
             ))
-            for reg in ("channel", "gate_oxide", "substrate")
-        )
-        sim.solve_equilibrium()
-        gate_pts = sim.validate_gate_equilibrium(target_gate=0.1)
-        _, pot_min_01, pot_max_01, ns_min_01, ns_max_01 = gate_pts[-1]
-        sim.validate_low_bias_transport(gate_voltage=0.0, drain_voltage=1.0e-3)
-        audit = sim.audit_low_bias_scaling(drain_voltage=1.0e-3)
-        results.append({
-            "mesh": label,
-            "mesh_scale": scale,
-            "channel_nodes": ch_nodes,
-            "solved_nodes": total_nodes,
-            "vg01_pot_max_V": pot_max_01,
-            "vg01_ns_max_cm2": ns_max_01,
-            "vds1mV_id_uA_per_um": audit["simulated_current_uA_per_um"],
-            "vds1mV_ratio": audit["current_ratio"],
-            "continuity_error": audit["continuity_error"],
-        })
+            total_nodes = sum(
+                len(devsim.get_node_model_values(
+                    device=sim.device_name, region=reg, name="x"
+                ))
+                for reg in ("channel", "gate_oxide", "substrate")
+            )
+            sim.solve_equilibrium()
+            gate_pts = sim.validate_gate_equilibrium(target_gate=0.1)
+            _, pot_min_01, pot_max_01, ns_min_01, ns_max_01 = gate_pts[-1]
+            sim.validate_low_bias_transport(gate_voltage=0.0, drain_voltage=1.0e-3)
+            audit = sim.audit_low_bias_scaling(drain_voltage=1.0e-3)
+            results.append({
+                "mesh": label,
+                "diagonal": diag_label,
+                "mesh_scale": scale,
+                "channel_nodes": ch_nodes,
+                "solved_nodes": total_nodes,
+                "vg01_pot_max_V": pot_max_01,
+                "vg01_ns_max_cm2": ns_max_01,
+                "vds1mV_id_uA_per_um": audit["simulated_current_uA_per_um"],
+                "vds1mV_ratio": audit["current_ratio"],
+                "continuity_error": audit["continuity_error"],
+            })
 
     print("\nMesh convergence summary (V_G=0.1 V eq & V_G=0 V, V_DS=1 mV transport):")
     for row in results:
         print(
-            f"  {row['mesh']:>6s} (scale={row['mesh_scale']:.2g}, "
+            f"  {row['mesh']:>6s} {row['diagonal']:>7s} (scale={row['mesh_scale']:.2g}, "
             f"ch_nodes={row['channel_nodes']}, total_nodes={row['solved_nodes']}): "
             f"phi_max(0.1V)={row['vg01_pot_max_V']:.6g} V, "
             f"n_s,max(0.1V)={row['vg01_ns_max_cm2']:.6g} cm^-2, "
@@ -2661,21 +2974,33 @@ def run_mesh_convergence_study(base_config: MoS2FETConfig):
             f"(ratio={row['vds1mV_ratio']:.6g}, cont_err={row['continuity_error']:.3g})"
         )
 
-    id_med = results[1]["vds1mV_id_uA_per_um"]
-    id_fine = results[2]["vds1mV_id_uA_per_um"]
-    rel_diff_id = abs(id_fine - id_med) / max(abs(id_fine), 1.0e-30)
-    pot_med = results[1]["vg01_pot_max_V"]
-    pot_fine = results[2]["vg01_pot_max_V"]
-    rel_diff_pot = abs(pot_fine - pot_med) / max(abs(pot_fine), 1.0e-30)
-    print(
-        f"Medium-to-fine relative change: "
-        f"dI_D/I_D={rel_diff_id:.4%}, dphi_max/phi_max={rel_diff_pot:.4%}"
-    )
-    if rel_diff_id > 0.02 or rel_diff_pot > 0.02:
-        raise RuntimeError(
-            f"Mesh convergence tolerance (2%) exceeded: "
+    # Refinement convergence (same diagonal, medium -> fine)
+    for diag_label, _ in diagonal_modes:
+        med = [r for r in results if r["diagonal"] == diag_label and r["mesh"] == "medium"][0]
+        fine = [r for r in results if r["diagonal"] == diag_label and r["mesh"] == "fine"][0]
+        rel_diff_id = abs(fine["vds1mV_id_uA_per_um"] - med["vds1mV_id_uA_per_um"]) / max(abs(fine["vds1mV_id_uA_per_um"]), 1.0e-30)
+        rel_diff_pot = abs(fine["vg01_pot_max_V"] - med["vg01_pot_max_V"]) / max(abs(fine["vg01_pot_max_V"]), 1.0e-30)
+        print(
+            f"  {diag_label:>7s} medium-to-fine: "
             f"dI_D/I_D={rel_diff_id:.4%}, dphi_max/phi_max={rel_diff_pot:.4%}"
         )
+        if rel_diff_id > 0.02 or rel_diff_pot > 0.02:
+            raise RuntimeError(
+                f"Mesh convergence tolerance (2%) exceeded for {diag_label} diagonals: "
+                f"dI_D/I_D={rel_diff_id:.4%}, dphi_max/phi_max={rel_diff_pot:.4%}"
+            )
+
+    # Diagonal bias comparison (same refinement, uniform vs crossed)
+    print("\n  Diagonal bias comparison (uniform vs crossed at each refinement):")
+    for label, scale in levels:
+        uni = [r for r in results if r["diagonal"] == "uniform" and r["mesh"] == label][0]
+        cro = [r for r in results if r["diagonal"] == "crossed" and r["mesh"] == label][0]
+        id_bias = abs(uni["vds1mV_id_uA_per_um"] - cro["vds1mV_id_uA_per_um"]) / max(abs(cro["vds1mV_id_uA_per_um"]), 1.0e-30)
+        pot_bias = abs(uni["vg01_pot_max_V"] - cro["vg01_pot_max_V"]) / max(abs(cro["vg01_pot_max_V"]), 1.0e-30)
+        print(
+            f"    {label:>6s}: I_D bias={id_bias:.4%}, phi_max bias={pot_bias:.4%}"
+        )
+
     return results
 
 
@@ -2814,6 +3139,11 @@ if __name__ == "__main__":
         default="mos2_fet_geometry",
         help="Base stem for intermediate VTK export files (default: mos2_fet_geometry)",
     )
+    parser.add_argument(
+        "--uniform-diagonals",
+        action="store_true",
+        help="Use DEVSIM native uniform UL->LR diagonal mesh (default: crossed/alternating diagonals)",
+    )
     args = parser.parse_args()
 
     sim_config = MoS2FETConfig(
@@ -2828,6 +3158,7 @@ if __name__ == "__main__":
         theta_mob_inv_V=args.theta_mob,
         use_fermi2d=args.fermi2d,
         vds_supply=args.vds,
+        crossed_diagonals=not args.uniform_diagonals,
         equilibrium_only=False,
     )
 
