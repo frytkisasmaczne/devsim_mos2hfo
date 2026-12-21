@@ -65,8 +65,8 @@ def comsol_cfg(N_doping=1.0e19, L_ch_nm=100.0, L_c_nm=100.0, mesh_scale=2.0):
     return MoS2FETConfig(
         L_ch_nm=L_ch_nm, L_c_nm=L_c_nm, L_spacer_nm=0.0,
         t_ch_nm=t_ch_nm, t_ox_nm=10.0, t_box_nm=10.0,
-        kappa_ox=2.0, kappa_box=3.9, kappa_ch=3.5,
-        mu_n=30.0, N_doping=N_doping,
+        kappa_ox=25.0, kappa_box=3.9, kappa_ch=4.2,
+        mu_n=6.0, N_doping=N_doping,
         sheet_doping=N_doping * (t_ch_nm * NM),
         mesh_scale=mesh_scale, equilibrium_only=True,
         crossed_diagonals=True,
@@ -82,7 +82,7 @@ def make_geometry_diagram():
     ax.add_patch(patches.Rectangle((200, 33), 100, 45, facecolor="#94a3b8", edgecolor="#334155", lw=1.5))
     ax.add_patch(patches.Rectangle((100, 33), 100, 2, facecolor="#2563eb", edgecolor="#1d4ed8", lw=1.5))
     ax.text(50, 55, "Source\n1/3 $L_{ch}$\n(100 nm)", ha="center", va="center", fontsize=8.5, fontweight="bold", color="#0f172a")
-    ax.text(150, 45, "Gate Interface\n($\\kappa=20$, $t_{ox}=100$ nm)", ha="center", va="center", fontsize=8, color="#1d4ed8", fontweight="bold")
+    ax.text(150, 45, "Gate Interface\n($\\kappa=25$, $t_{ox}=100$ nm)", ha="center", va="center", fontsize=8, color="#1d4ed8", fontweight="bold")
     ax.text(250, 55, "Drain\n1/3 $L_{ch}$\n(100 nm)", ha="center", va="center", fontsize=8.5, fontweight="bold", color="#0f172a")
     ax.text(150, 15, r"$\mathrm{SiO_2}$ Buried Substrate", ha="center", va="center", fontsize=9.5, fontweight="bold", color="#475569")
     ax.text(305, 31.5, r"$\mathrm{MoS_2}$ (0.65 nm)", ha="left", va="center", fontsize=8, color="#0f172a", fontweight="bold")
@@ -197,7 +197,7 @@ def run_sim3_length_scaling():
         700: {"color": "#a855f7", "marker": "D"}, 800: {"color": "#f59e0b", "marker": "<"},
         900: {"color": "#06b6d4", "marker": ">"},
     }
-    W = 10.0e-4; mu = 30.0; Cox = (20.0 * EPS0) / (100.0 * NM); Vd = 0.1
+    W = 10.0e-4; mu = 6.0; Cox = (25.0 * EPS0) / (100.0 * NM); Vd = 0.1
     fig, ax = plt.subplots(figsize=(6.8, 5.0), dpi=200)
     for L in lengths:
         L_cm = L * NM; n0 = 1.0e19 * (0.65 * NM)
@@ -235,7 +235,7 @@ def run_output_sweeps():
     vds_grid = np.array([0.0, 2.0, 4.0, 6.0, 8.0, 10.0])
     vg_targets = [1.0, 2.0, 3.0]
     colors_out = {1.0: ("#3b82f6", "^"), 2.0: ("#ef4444", "o"), 3.0: ("#4b5563", "s")}
-    W = 10.0e-4; mu = 30.0; Cox = (20.0 * EPS0) / (100.0 * NM); vsat = 2.0e6; L_cm = 300 * NM
+    W = 10.0e-4; mu = 6.0; Cox = (25.0 * EPS0) / (100.0 * NM); vsat = 2.0e6; L_cm = 300 * NM
     paths = []
     for nd_val, filename, title_str in nd_configs:
         print(f"\n--- Output sweep Nd={nd_val:.2e} ({filename}) ---")

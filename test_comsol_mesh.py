@@ -3,10 +3,10 @@ Test script for COMSOL MoS2 FET model in DEVSIM
 Simulates the exact geometry:
   L_s = 100 nm, L_gate = 100 nm, L_d = 100 nm (total = 300 nm)
   t_ch = 0.65 nm
-  t_ox = 100 nm (kappa = 20)
+  t_ox = 100 nm (kappa = 25)
   t_box = 10 nm (kappa = 3.9)
   N_D = 1e19 cm^-3
-  mu_n = 30 cm^2/(V*s)
+  mu_n = 6 cm^2/(V*s)
 """
 
 import devsim

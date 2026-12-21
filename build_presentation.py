@@ -85,11 +85,11 @@ def build() -> str:
           <h3>MoS<sub>2</sub> Properties</h3>
           <table class="kv">
             <tr><td>Band gap</td><td>1.8 eV</td></tr>
-            <tr><td>Electron affinity</td><td>4.0 eV</td></tr>
+            <tr><td>Electron affinity</td><td>5.0 eV</td></tr>
             <tr><td>N<sub>c</sub> (conduction DOS)</td><td>10<sup>26</sup> 1/cm<sup>3</sup></td></tr>
             <tr><td>N<sub>v</sub> (valence DOS)</td><td>10<sup>26</sup> 1/cm<sup>3</sup></td></tr>
-            <tr><td>Electron mobility</td><td>30 cm<sup>2</sup>/(V&middot;s)</td></tr>
-            <tr><td>Hole mobility</td><td>5 cm<sup>2</sup>/(V&middot;s)</td></tr>
+            <tr><td>Electron mobility</td><td>6 cm<sup>2</sup>/(V&middot;s)</td></tr>
+            <tr><td>Hole mobility</td><td>6 cm<sup>2</sup>/(V&middot;s)</td></tr>
             <tr><td>Donor concentration</td><td>10<sup>19</sup>, 5&times;10<sup>18</sup>, 1.5&times;10<sup>18</sup></td></tr>
           </table>
           <p class="note">Insulator layers for illustration &mdash; Semiconductor module treats gate as an interface.</p>

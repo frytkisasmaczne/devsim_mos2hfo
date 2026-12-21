@@ -38,21 +38,22 @@ class MoS2FETConfig:
     t_box_nm: float = 10.0     # Buried oxide (SiO2) substrate thickness
 
     # --- Dielectric Constants (Relative Permittivity) ---
-    kappa_ox: float = 20.0     # High-k top oxide (HfO2)
+    kappa_ox: float = 25.0     # High-k top oxide (HfO2) [Pelagalli 2020]
     kappa_box: float = 3.9     # Buried substrate (SiO2)
-    kappa_ch: float = 3.5      # Out-of-plane dielectric constant of monolayer MoS2 (eps_perp ~ 3-4, not bulk ~15)
+    kappa_ch: float = 4.2      # Relative permittivity of MoS2 [Pelagalli 2020]
 
     # --- Semiconductor & Transport Properties ---
-    mu_n: float = 30.0         # Low-field mobility (cm^2 / V*s) [slide: 30]
-    N_doping: float = 1.5e18   # Contact / channel doping (cm^-3) [slide: 1.5e18]
+    mu_n: float = 6.0          # Low-field mobility 1L MoS2 (cm^2 / V*s) [Pelagalli 2020]
+    N_doping: float = 1.5e18   # Contact / channel doping (cm^-3) [Pelagalli 2020]
     sheet_doping: float = 9.75e10  # Monolayer donor density (cm^-2) = N_doping * t_ch [1.5e18 * 0.65nm]
-    effective_mass: float = 0.5
+    effective_mass: float = 0.5  # Electron & hole effective mass (m0) [Pelagalli 2020]
     valley_degeneracy: int = 2
     spin_degeneracy: int = 2
-    bandgap_ev: float = 1.8    # [slide: Eg = 1.8 eV]
-    electron_affinity_ev: float = 4.0  # [slide: chi = 4.0 eV]
+    bandgap_ev: float = 1.8    # [Pelagalli 2020: Eg = 1.8 eV]
+    electron_affinity_ev: float = 5.0  # [Pelagalli 2020: chi = 5.0 eV]
     n_intrinsic: float = 1.0e8 # Intrinsic carrier density (cm^-3)
     T_kelvin: float = 300.0    # Temperature (K)
+    tau_srh_s: float = 1.5e-9  # SRH lifetime [Pelagalli 2020: 1.5 ns]
     vsat_cm_s: float = 0.0     # Saturation velocity in cm/s (0.0 = constant mobility baseline)
     theta_mob_inv_V: float = 0.0  # Vertical gate-field mobility degradation factor (1/V)
     use_fermi2d: bool = False  # 2D parabolic DOS Fermi-Dirac quantum capacitance in eq & transport
@@ -60,9 +61,9 @@ class MoS2FETConfig:
     # --- Contact Engineering & Parasitics ---
     Rc_Ohm_um: float = 124.0   # Contact resistance (Y-InSe / semimetal benchmark)
     self_consistent_rc: bool = False  # Couple Rc self-consistently via DEVSIM circuit nodes
-    schottky_barrier_eV: float = 0.0  # Contact barrier offset relative to channel Fermi level (eV)
+    schottky_barrier_eV: float = 0.0  # Ideal ohmic contacts [Pelagalli 2020]
     contact_velocity_cm_s: float = 0.0  # Thermionic contact recombination velocity (cm/s; 0=Ohmic Dirichlet)
-    gate_workfunction_diff: float = 0.0
+    gate_workfunction_diff: float = 0.0  # Flat-band at V_G=0 (audit baseline)
     vdw_contact_file: str = "" # Path to JSON file exported by simulate_vdw_contacts.py
 
     # --- Bias Sweep Setup ---
@@ -2027,14 +2028,14 @@ def render_vtk_device_geometry(
             "zorder": 2,
         },
         "gate_oxide": {
-            "label": r"Gate Dielectric ($\mathrm{HfO_2}$, $\kappa=20.0$, $t=3\,$nm)",
+            "label": r"Gate Dielectric ($\mathrm{HfO_2}$, $\kappa=25.0$, $t=3\,$nm)",
             "facecolor": "#d8f3dc",
             "edgecolor": "#52b788",
             "mesh_alpha": 0.55,
             "zorder": 3,
         },
         "channel": {
-            "label": r"Channel (Monolayer $\mathrm{MoS_2}$, $t=0.65\,$nm, $\varepsilon_\perp=3.5$)",
+            "label": r"Channel (Monolayer $\mathrm{MoS_2}$, $t=0.65\,$nm, $\varepsilon_r=4.2$)",
             "facecolor": "#ffb703",
             "edgecolor": "#fb8500",
             "mesh_alpha": 0.85,
@@ -2650,60 +2651,14 @@ def run_compact_model_comparison(
 
 def compare_with_comsol_reference(
     devsim_baseline_json: str = "comsol_devsim_baseline.json",
-    comsol_reference_path: str = "self",
+    comsol_reference_path: str = "",
     save_plot_path: str = "mos2_fet_comsol_vs_devsim.png",
 ):
-    """Compare frozen DEVSIM baseline package against a COMSOL JSON/CSV export or fine-mesh reference."""
+    """Compare frozen DEVSIM baseline package against a COMSOL JSON/CSV export."""
     with open(devsim_baseline_json, "r", encoding="utf-8") as fh:
         devsim_pkg = json.load(fh)
 
-    if comsol_reference_path in ("self", "fine"):
-        # Generate a fine-mesh (8003 solved nodes) reference package to verify the comparison pipeline
-        geom = devsim_pkg["1_geometry_and_dimensions"]
-        mat = devsim_pkg["2_material_constants"]
-        cfg_fine = MoS2FETConfig(
-            L_ch_nm=float(geom["L_ch_nm"]),
-            L_c_nm=float(geom["L_c_nm"]),
-            t_ch_nm=float(geom["t_ch_nm"]),
-            t_ox_nm=float(geom["t_ox_nm"]),
-            t_box_nm=float(geom["t_box_nm"]),
-            kappa_ox=float(mat["kappa_ox_HfO2"]),
-            kappa_box=float(mat["kappa_box_SiO2"]),
-            kappa_ch=float(mat["kappa_ch_MoS2"]),
-            mu_n=float(mat["mu_n_cm2_Vs"]),
-            sheet_doping=float(mat["sheet_doping_cm2"]),
-            Rc_Ohm_um=0.0,
-            mesh_scale=0.5,
-            equilibrium_only=False,
-        )
-        sim_ref = MoS2FETSimulation(cfg_fine)
-        sim_ref.build_mesh()
-        sim_ref.setup_physics()
-        sim_ref.solve_equilibrium()
-        eq_prof_ref = sim_ref.extract_channel_profile()
-        sim_ref.validate_gate_equilibrium(target_gate=0.1)
-        gate_prof_ref = sim_ref.extract_channel_profile()
-        sim_ref.validate_low_bias_transport(gate_voltage=0.0, drain_voltage=1.0e-3)
-        low_prof_ref = sim_ref.extract_channel_profile()
-        low_sweep_ref = sim_ref.validate_low_bias_gate_sweep(drain_voltage=1.0e-3)
-        high_steps_ref = sim_ref.validate_high_bias_drain_continuation(
-            gate_voltage=0.0, start_vds=1.0e-3, target_vds=0.50
-        )
-        high_prof_ref = sim_ref.extract_channel_profile()
-        ref_pkg = {
-            "6_bias_points_and_outputs": {
-                "low_bias_1mV_gate_sweep": low_sweep_ref,
-                "high_bias_vds_continuation_1mV_to_0p5V": high_steps_ref,
-            },
-            "7_spatial_channel_profiles": {
-                "equilibrium_VG0_VDS0": eq_prof_ref,
-                "equilibrium_VG0p1V_VDS0": gate_prof_ref,
-                "transport_VG0_VDS1mV": low_prof_ref,
-                "transport_VG0_VDS0p5V": high_prof_ref,
-            },
-        }
-        ref_label = "Fine-Mesh Reference (8003 nodes)"
-    elif comsol_reference_path.lower().endswith(".csv"):
+    if comsol_reference_path.lower().endswith(".csv"):
         # Parse exported COMSOL CSV table: columns x_nm, potential_V, n_sheet_cm2
         data = np.genfromtxt(comsol_reference_path, delimiter=",", names=True)
         ref_pkg = {
@@ -3142,7 +3097,7 @@ if __name__ == "__main__":
         "--compare-comsol",
         type=str,
         default="",
-        help="Compare frozen DEVSIM baseline against COMSOL JSON/CSV file or 'self' (fine-mesh reference)",
+        help="Compare frozen DEVSIM baseline against COMSOL JSON/CSV file",
     )
     parser.add_argument(
         "--baseline-json",
@@ -3183,7 +3138,7 @@ if __name__ == "__main__":
     sim_config = MoS2FETConfig(
         L_ch_nm=10.0,
         t_ox_nm=3.0,
-        kappa_ox=20.0,
+        kappa_ox=25.0,
         Rc_Ohm_um=args.rc,
         self_consistent_rc=args.self_consistent_rc,
         schottky_barrier_eV=args.schottky_barrier,

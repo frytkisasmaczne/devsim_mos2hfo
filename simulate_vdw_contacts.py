@@ -173,7 +173,7 @@ def compute_vdw_contact_physics(
     L_c_nm: float = 15.0,
     t_ch_nm: float = 0.7,
     m_eff_rel: float = 0.5,
-    chi_mos2_eV: float = 4.20,
+    chi_mos2_eV: float = 5.0,
     T_kelvin: float = 300.0,
     R_sheet_ohm_sq: float = 50000.0,
     custom_sb_eV: float = None,

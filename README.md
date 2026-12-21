@@ -19,8 +19,8 @@ cd src && source ../bin/activate && python mos2_fet_devsim.py --compare-rc --rc 
 # Benchmark 2D DEVSIM FVM against the 1D Pao-Sah / contact-screened analytical compact model
 cd src && source ../bin/activate && python mos2_fet_devsim.py --compare-compact
 
-# Verify the COMSOL-vs-DEVSIM profile/current comparison pipeline (against 'self' fine-mesh or COMSOL CSV/JSON)
-cd src && source ../bin/activate && python mos2_fet_devsim.py --compare-comsol self
+# Compare frozen DEVSIM baseline against a COMSOL JSON/CSV export
+cd src && source ../bin/activate && python mos2_fet_devsim.py --compare-comsol comsol_reference.json
 
 # Run coupled I-V sweeps with 2D Fermi-Dirac quantum capacitance, vertical/lateral mobility degradation, and Schottky/thermionic contacts
 cd src && source ../bin/activate && python mos2_fet_devsim.py --iv --fermi2d --theta-mob 0.25 --vsat 4.0e6 --self-consistent-rc --rc 124.0 --schottky-barrier 0.02 --contact-velocity 1.0e7
@@ -317,7 +317,7 @@ In addition, the coupled I–V and contact-resistance workflows (`--iv` and `--c
 - coupling $R_c = 124\ \Omega\cdot\mu\mathrm{m}$ self-consistently into the source/drain boundary conditions via DEVSIM circuit nodes (`--compare-rc --rc 124.0`, `mos2_fet_rc_comparison.png`) reduces $I_{\mathrm{on}}$ at $V_{GS,\mathrm{ext}} = 1.0\ \mathrm{V}$, $V_{DS,\mathrm{ext}} = 0.50\ \mathrm{V}$ from $103.8\ \mu\mathrm{A}/\mu\mathrm{m}$ to $99.87\ \mu\mathrm{A}/\mu\mathrm{m}$ (with internal $V_{DS,\mathrm{int}} = 0.4752\ \mathrm{V}$) and peak $g_m$ from $174.3$ to $170.5\ \mu\mathrm{S}/\mu\mathrm{m}$;
 - enabling Caughey–Thomas ($\beta = 2$) lateral velocity saturation (`--vsat 4.0e6`) and self-consistent $R_c = 124\ \Omega\cdot\mu\mathrm{m}$ captures short-channel current saturation ($I_{\mathrm{on}} = 4.48\ \mu\mathrm{A}/\mu\mathrm{m}$, peak $g_m = 28.1\ \mu\mathrm{S}/\mu\mathrm{m}$);
 - benchmarking the 2D DEVSIM finite-volume solution against the 1D Pao–Sah / contact-screened analytical compact model (`--compare-compact`, `mos2_fet_compact_comparison.png`) agrees within $0.134\%$ at $V_G = 0\ \mathrm{V}, V_{DS} = 1\ \mathrm{mV}$ and tracks the full 2D transfer curve across 10 orders of magnitude in $I_D$ at $V_{DS} = 0.50\ \mathrm{V}$;
-- the automated COMSOL-versus-DEVSIM comparison pipeline (`--compare-comsol`, `mos2_fet_comsol_vs_devsim.png`) ingests JSON/CSV reference profiles and verifies $L_2$ profile agreement ($\Delta \phi_{L_2} = 0.42\%$, $\Delta n_{s,L_2} = 1.13\%$ at $V_G = 0.1\ \mathrm{V}$ equilibrium; $\Delta \phi_{L_2} = 2.85\%$, $\Delta n_{s,L_2} = 1.26\%$ at $V_{DS} = 0.5\ \mathrm{V}$) against the 8003-node fine-mesh reference.
+- the automated COMSOL-versus-DEVSIM comparison pipeline (`--compare-comsol`, `mos2_fet_comsol_vs_devsim.png`) ingests JSON/CSV reference profiles and verifies $L_2$ profile agreement against the imported COMSOL reference.
 
 ---
 
@@ -364,7 +364,7 @@ MoS₂ devices exhibit significant source/drain contact resistance due to Schott
 
 ### 9.3 Lower low-field mobility than bulk silicon
 
-The configured low-field mobility is $35\ \mathrm{cm^2/(V\cdot s)}$, within the typical experimental range for monolayer MoS₂ on high-$\kappa$ dielectrics.
+The configured low-field mobility is $6\ \mathrm{cm^2/(V\cdot s)}$, within the typical experimental range for monolayer MoS₂ on high-$\kappa$ dielectrics.
 
 ### 9.4 High-k dielectric benefit
 
@@ -415,7 +415,7 @@ $$
 The frozen comparison package exported to `comsol_devsim_baseline.json` records:
 
 1. Geometry and dimensions: 10 nm channel, 15 nm source/drain extensions, 0.7 nm MoS₂ numerical thickness, 3 nm HfO₂, 10 nm SiO₂ substrate, and planar top-gate / vertical source-drain contact coordinates.
-2. Material constants: temperature ($300\ \mathrm{K}$), permittivities ($\kappa_{\mathrm{ox}}=20$, $\kappa_{\mathrm{box}}=3.9$, $\kappa_{\mathrm{ch}}=6$), mobility ($30\ \mathrm{cm^2/(V\cdot s)}$, COMSOL-slide aligned), sheet doping ($1.05\times 10^{11}\ \mathrm{cm^{-2}}$, equivalent to $N_D = 1.5\times 10^{18}\ \mathrm{cm^{-3}}$ over $t_{\mathrm{ch}} = 0.7\ \mathrm{nm}$), effective mass ($0.5\,m_0$), $N_{2D}$, and work-function difference ($0\ \mathrm{eV}$).
+2. Material constants: temperature ($300\ \mathrm{K}$), permittivities ($\kappa_{\mathrm{ox}}=25$, $\kappa_{\mathrm{box}}=3.9$, $\kappa_{\mathrm{ch}}=4.2$), mobility ($6\ \mathrm{cm^2/(V\cdot s)}$, Pelagalli 2020 aligned), sheet doping ($1.05\times 10^{11}\ \mathrm{cm^{-2}}$, equivalent to $N_D = 1.5\times 10^{18}\ \mathrm{cm^{-3}}$ over $t_{\mathrm{ch}} = 0.7\ \mathrm{nm}$), effective mass ($0.5\,m_0$), $N_{2D}$, electron affinity ($5.0\ \mathrm{eV}$), SRH lifetime ($1.5\ \mathrm{ns}$), gate work function ($4.05\ \mathrm{eV}$), and S/D metal work function ($5.1\ \mathrm{eV}$).
 3. Physics: electrostatics, Scharfetter–Gummel electron continuity, ideal ohmic contacts ($R_c = 0$), and identical bias definitions.
 4. Mesh policy: coarse ($555$ solved nodes), medium ($2233$ solved nodes), and fine ($8003$ solved nodes) meshes with documented refinement locations and convergence metrics.
 5. Solver tolerances: absolute/relative residual targets, continuation step limits, and convergence criteria.
