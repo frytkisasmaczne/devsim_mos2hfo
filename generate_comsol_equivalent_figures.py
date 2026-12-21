@@ -101,36 +101,20 @@ def make_geometry_diagram():
 
 
 def make_mesh_visualization():
-    fig, ax = plt.subplots(figsize=(7.5, 3.2), dpi=200)
-    np.random.seed(42)
-    x_coarse = np.linspace(0, 300, 45)
-    y_sub = np.linspace(0, 25, 6)
-    y_ch = np.linspace(25, 28, 5)
-    points = []
-    for yc in y_sub:
-        for xc in x_coarse:
-            points.append((xc + np.random.uniform(-1.5, 1.5), yc + np.random.uniform(-0.8, 0.8)))
-    x_dense = np.linspace(0, 300, 120)
-    for yc in y_ch:
-        for xc in x_dense:
-            points.append((xc, yc + np.random.uniform(-0.15, 0.15)))
-    points = np.array(points)
-    import scipy.spatial
-    tri = scipy.spatial.Delaunay(points)
-    ax.triplot(points[:, 0], points[:, 1], tri.simplices, color="#334155", lw=0.4, alpha=0.7)
-    ax.axhspan(25, 28, color="#0284c7", alpha=0.35)
-    ax.text(150, 12, "SiO2 Substrate Mesh", ha="center", fontsize=9, color="#475569")
-    ax.text(150, 26.5, "Monolayer MoS2 Refined Mesh (0.65 nm)", ha="center", fontsize=8.5, fontweight="bold", color="#0369a1")
-    ax.set_xlim(0, 300)
-    ax.set_ylim(0, 35)
-    ax.set_title("User-Defined Finite-Volume Mesh (DEVSIM)", fontsize=11, fontweight="bold")
-    ax.set_xlabel("x-coordinate (nm)", fontsize=10)
-    ax.set_ylabel("y (nm)", fontsize=10)
-    ax.grid(True, ls=":", alpha=0.4)
-    plt.tight_layout()
+    """Generate mesh visualization from the actual DEVSIM device geometry via VTK export."""
+    from mos2_fet_devsim import render_vtk_device_geometry
+    cfg = MoS2FETConfig()
+    sim = MoS2FETSimulation(cfg)
+    sim.build_mesh()
+    sim.setup_physics()
+    vtk_prefix = os.path.join(HERE, "mos2_fet_geometry")
+    sim.export_vtk_geometry(vtk_prefix=vtk_prefix)
     p = os.path.join(HERE, "comsol_mesh_visualization.png")
-    plt.savefig(p)
-    plt.close(fig)
+    render_vtk_device_geometry(
+        vtm_path=f"{vtk_prefix}.vtm",
+        png_path=p,
+        svg_path=os.path.join(HERE, "comsol_mesh_visualization.svg"),
+    )
     print(f"Saved: {p}")
     return p
 
