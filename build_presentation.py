@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Build a self-contained HTML slide deck mirroring the COMSOL presentation
-structure, using DEVSIM-generated figures.
+Build a self-contained HTML slide deck using DEVSIM-generated
+figures.
 
 All figures are embedded as base64 data URIs so the resulting
 ``mos2_fet_presentation.html`` is a single portable file.

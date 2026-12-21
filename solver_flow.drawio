@@ -1,0 +1,562 @@
+<mxfile host="Electron" modified="2026-12-21T16:59:17.000Z" agent="Copilot SDK" version="24.6.4" type="device" pages="4">
+  <diagram id="page1" name="1. Model & Initialization">
+    <mxGraphModel dx="1434" dy="884" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1600" pageHeight="1550" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="p1_title" value="SOLVER MoS&#8322; FET &#8212; model and initialization" style="text;html=0;align=center;fontSize=24;fontStyle=1;" parent="1" vertex="1">
+          <mxGeometry x="250" y="20" width="1040" height="45" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_start" value="START" style="ellipse;whiteSpace=wrap;html=0;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=16;fontStyle=1;" parent="1" vertex="1">
+          <mxGeometry x="670" y="85" width="190" height="55" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_config" value="CONFIG: MoS2FETConfig
+Geometry: L_ch=10nm, L_c=15nm, L_sp=2nm, t_ch=0.65nm, t_ox=3nm, t_box=10nm
+Materials: &#954;_ox(HfO2)=20, &#954;_box(SiO2)=3.9, &#954;_ch(MoS2)=3.5
+Transport: &#956;_n=30 cm&#178;/Vs, N_doping=1.5e18, m*=0.5, Eg=1.8eV
+Contacts: Rc, Schottky barrier, contact velocity, gate workfunction
+Sweep: V_DS supply, V_GS range/step, mesh_scale, crossed_diagonals" style="shape=parallelogram;perimeter=parallelogramPerimeter;whiteSpace=wrap;html=0;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="385" y="175" width="760" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_vdw_dec" value="--vdw-contact-file?" style="rhombus;whiteSpace=wrap;html=0;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="690" y="350" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_vdw_load" value="Load vdW contact parameters from JSON:
+Rc (TLM), Schottky barrier, contact velocity
+self_consistent_rc = True" style="rounded=0;whiteSpace=wrap;html=0;fillColor=#f5f5f5;strokeColor=#666666;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="70" y="355" width="560" height="85" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_mesh_dec" value="crossed_diagonals?" style="rhombus;whiteSpace=wrap;html=0;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="690" y="490" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_mesh_crossed" value="Gmsh mesh with alternating (crossed)
+diagonal triangulation
+Eliminates directional discretization bias" style="rounded=0;whiteSpace=wrap;html=0;fillColor=#f5f5f5;strokeColor=#666666;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="70" y="625" width="560" height="85" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_mesh_native" value="DEVSIM native 2D mesh
+Uniform UL&#8594;LR diagonal triangulation" style="rounded=0;whiteSpace=wrap;html=0;fillColor=#f5f5f5;strokeColor=#666666;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="900" y="625" width="560" height="85" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_mesh_common" value="Regions: substrate(SiO2), channel(MoS2), gate_oxide(HfO2),
+gate_electrode(Metal), ambient(Air)
+Contacts: source, drain (channel top surface), gate (oxide top)
+Interfaces: channel_substrate, channel_oxide" style="rounded=0;whiteSpace=wrap;html=0;fillColor=#f5f5f5;strokeColor=#666666;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="285" y="750" width="960" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_physics" value="Setup Physics:
+Dielectrics: &#8712;&#183;(&#949;&#8711;&#966;) = 0 (Laplace)
+Channel: &#8712;&#183;(&#949;&#8711;&#966;) = &#8722;q(N_sheet/t_ch)(1&#8722;f_n)  [SpaceCharge]
+Scharfetter-Gummel electron continuity with Bernoulli functions
+Optional: 2D Fermi-Dirac quantum capacitance (use_fermi2d)
+Optional: &#956; degradation (&#952;_mob) + velocity saturation (v_sat)
+BCs: Ohmic / Schottky / circuit-coupled S/D, gate Dirichlet" style="rounded=0;whiteSpace=wrap;html=0;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="285" y="890" width="960" height="145" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_equilibrium" value="Equilibrium Solve (V = 0):
+Delete electron continuity equation
+Boltzmann: log(N_sheet&#183;f_n / N_2D) &#8722; &#966;/V_t = 0
+or 2D FD: log(f_n) &#8722; log(B(&#945;&#8320;&#183;f_n)/B_&#945;&#8320;) &#8722; &#966;/V_t = 0
+Solve coupled Poisson (abs=1e-10, rel=1e-8, iter=100)" style="rounded=0;whiteSpace=wrap;html=0;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="285" y="1080" width="960" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_flux_dec" value="SG flux = 0?" style="rhombus;whiteSpace=wrap;html=0;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="690" y="1245" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_error" value="ERROR:
+Nonzero equilibrium flux" style="ellipse;whiteSpace=wrap;html=0;fillColor=#f8cecc;strokeColor=#b85450;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="1080" y="1255" width="280" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_next" value="NEXT &#8594; Page 2: Validation &amp; Baseline" style="ellipse;whiteSpace=wrap;html=0;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=16;fontStyle=1;" parent="1" vertex="1">
+          <mxGeometry x="555" y="1390" width="420" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_e1" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p1_start" target="p1_config" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e2" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p1_config" target="p1_vdw_dec" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e3" value="yes" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p1_vdw_dec" target="p1_vdw_load" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e4" value="no" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p1_vdw_dec" target="p1_mesh_dec" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e5" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p1_vdw_load" target="p1_mesh_dec" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e6" value="yes" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p1_mesh_dec" target="p1_mesh_crossed" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e7" value="no" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p1_mesh_dec" target="p1_mesh_native" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e8" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p1_mesh_crossed" target="p1_mesh_common" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e9" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p1_mesh_native" target="p1_mesh_common" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e10" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p1_mesh_common" target="p1_physics" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e11" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p1_physics" target="p1_equilibrium" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e12" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p1_equilibrium" target="p1_flux_dec" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e13" value="no" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p1_flux_dec" target="p1_error" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e14" value="yes" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p1_flux_dec" target="p1_next" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="page2" name="2. Validation & Baseline">
+    <mxGraphModel dx="1434" dy="884" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1600" pageHeight="1500" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="p2_title" value="SOLVER MoS&#8322; FET &#8212; validation suite &amp; baseline export" style="text;html=0;align=center;fontSize=24;fontStyle=1;" parent="1" vertex="1">
+          <mxGeometry x="190" y="20" width="1200" height="45" as="geometry" />
+        </mxCell>
+        <mxCell id="p2_start" value="AFTER INITIALIZATION" style="ellipse;whiteSpace=wrap;html=0;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=16;fontStyle=1;" parent="1" vertex="1">
+          <mxGeometry x="580" y="90" width="380" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="p2_gate_eq" value="Gate Equilibrium Continuation (0 &#8594; 0.1 V):
+Adaptive step (1mV &#8594; 10mV), rollback on failure
+Check electron accumulation above N_sheet
+Validate zero-bias SG flux at 0.1 V" style="rounded=0;whiteSpace=wrap;html=0;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="385" y="200" width="570" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="p2_low_transport" value="Low-Bias Transport:
+Switch from equilibrium carrier to SG drift-diffusion
+Ramp V_DS: 0 &#8594; 1 mV (adaptive, rollback)
+Solve coupled Poisson + electron continuity" style="rounded=0;whiteSpace=wrap;html=0;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="385" y="345" width="570" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="p2_audit" value="Scaling Audit:
+I_expected = q&#183;&#956;_n&#183;N_sheet&#183;V_DS / L_eff
+Check I_sim / I_expected &#8712; [0.8, 1.2]
+Continuity: |I_S + I_D| / max(|I_S|,|I_D|) &lt; 1e-9" style="rounded=0;whiteSpace=wrap;html=0;fillColor=#f5f5f5;strokeColor=#666666;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="385" y="490" width="570" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="p2_gate_sweep" value="Low-Bias Gate Sweep (&#8722;0.1 &#8594; 0.2 V, V_DS = 1 mV):
+Adaptive gate ramp with rollback
+Verify monotonically increasing n-FET current
+Continuity check at each V_GS point" style="rounded=0;whiteSpace=wrap;html=0;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="385" y="635" width="570" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="p2_high_drain" value="High-Bias Drain Continuation (1 mV &#8594; 0.5 V):
+Adaptive step (10mV &#8594; 50mV), rollback on failure
+Record operating points: &#966;, n_s, I_D, continuity
+Final continuity check &lt; 1e-8" style="rounded=0;whiteSpace=wrap;html=0;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="385" y="780" width="570" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="p2_mesh_conv" value="Mesh Convergence Study:
+Coarse / Medium / Fine &#215; Uniform / Crossed diagonals
+Check 2% tolerance (medium &#8594; fine)
+Check diagonal bias (uniform vs crossed)" style="rounded=0;whiteSpace=wrap;html=0;fillColor=#f5f5f5;strokeColor=#666666;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="385" y="925" width="570" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="p2_export" value="Export Baseline Package (JSON):
+Zero-bias, gate eq, low-bias, high-bias points
+Spatial channel profiles (&#966;, n_s vs x)
+Mesh convergence data" style="shape=parallelogram;perimeter=parallelogramPerimeter;whiteSpace=wrap;html=0;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="385" y="1070" width="570" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="p2_plot_geom" value="Plot Geometry:
+Export VTK (.vtm / .vtu)
+Render PNG + SVG visualizations" style="rounded=0;whiteSpace=wrap;html=0;fillColor=#f5f5f5;strokeColor=#666666;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="385" y="1205" width="570" height="85" as="geometry" />
+        </mxCell>
+        <mxCell id="p2_end" value="END: Baseline validation complete" style="ellipse;whiteSpace=wrap;html=0;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=16;fontStyle=1;" parent="1" vertex="1">
+          <mxGeometry x="550" y="1340" width="440" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="p2_e1" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p2_start" target="p2_gate_eq" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p2_e2" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p2_gate_eq" target="p2_low_transport" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p2_e3" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p2_low_transport" target="p2_audit" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p2_e4" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p2_audit" target="p2_gate_sweep" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p2_e5" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p2_gate_sweep" target="p2_high_drain" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p2_e6" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p2_high_drain" target="p2_mesh_conv" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p2_e7" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p2_mesh_conv" target="p2_export" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p2_e8" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p2_export" target="p2_plot_geom" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p2_e9" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p2_plot_geom" target="p2_end" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="page3" name="3. I-V Sweeps">
+    <mxGraphModel dx="1434" dy="884" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1600" pageHeight="2000" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="p3_title" value="SOLVER MoS&#8322; FET &#8212; I-V sweeps (--iv mode)" style="text;html=0;align=center;fontSize=24;fontStyle=1;" parent="1" vertex="1">
+          <mxGeometry x="250" y="20" width="1040" height="45" as="geometry" />
+        </mxCell>
+        <mxCell id="p3_start" value="AFTER INITIALIZATION" style="ellipse;whiteSpace=wrap;html=0;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=16;fontStyle=1;" parent="1" vertex="1">
+          <mxGeometry x="580" y="90" width="380" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="p3_eq" value="Equilibrium Solve (V = 0):
+Solve Poisson with equilibrium carrier relation" style="rounded=0;whiteSpace=wrap;html=0;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="455" y="200" width="530" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="p3_switch" value="Switch to Transport:
+Delete equilibrium carrier relation
+Restore SG electron continuity + contact BCs
+Solve coupled DC (abs=1e-10, rel=1e-8)" style="rounded=0;whiteSpace=wrap;html=0;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="455" y="320" width="530" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="p3_ramp_vds" value="Ramp V_DS: 0 &#8594; V_DS_supply
+Adaptive step (10mV &#8594; 50mV), rollback on failure
+Snapshot state at each accepted step" style="rounded=0;whiteSpace=wrap;html=0;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="455" y="460" width="530" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="p3_sweep_label" value="Sweep V_GS: vgs_min &#8594; vgs_max (step = vgs_step)
+Adaptive gate ramp with rollback" style="rounded=0;whiteSpace=wrap;html=0;fillColor=#f5f5f5;strokeColor=#666666;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="455" y="590" width="530" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="p3_solve" value="DEVSIM: solve nonlinear DC system
+Poisson + electron continuity" style="rounded=0;whiteSpace=wrap;html=0;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="455" y="710" width="530" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="p3_converged" value="Converged?" style="rhombus;whiteSpace=wrap;html=0;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="690" y="830" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="p3_restore" value="Restore previous state
+Halve step size" style="ellipse;whiteSpace=wrap;html=0;fillColor=#f8cecc;strokeColor=#b85450;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="70" y="840" width="430" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="p3_small" value="Step &lt; 1e-5 V?" style="rhombus;whiteSpace=wrap;html=0;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="175" y="960" width="160" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="p3_skip" value="Error: V_GS continuation failed
+Abort sweep" style="ellipse;whiteSpace=wrap;html=0;fillColor=#f8cecc;strokeColor=#b85450;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="70" y="1110" width="430" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="p3_record" value="Record I_D = |I_drain| &#215; 100  (A/cm &#8594; &#956;A/&#956;m)
+Continuity: |I_S + I_D| / max(|I_S|,|I_D|) &lt; 1e-6" style="rounded=0;whiteSpace=wrap;html=0;fillColor=#f5f5f5;strokeColor=#666666;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="455" y="980" width="530" height="85" as="geometry" />
+        </mxCell>
+        <mxCell id="p3_cont_dec" value="Continuity
+&gt; 1e-6?" style="rhombus;whiteSpace=wrap;html=0;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="690" y="1110" width="150" height="105" as="geometry" />
+        </mxCell>
+        <mxCell id="p3_cont_error" value="ERROR:
+Continuity check failed" style="ellipse;whiteSpace=wrap;html=0;fillColor=#f8cecc;strokeColor=#b85450;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="1080" y="1120" width="280" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="p3_more" value="More V_GS
+points?" style="rhombus;whiteSpace=wrap;html=0;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="690" y="1265" width="150" height="105" as="geometry" />
+        </mxCell>
+        <mxCell id="p3_fom" value="Extract Figures of Merit:
+Ion, Ioff, Ion/Ioff, SS (mV/dec), peak gm" style="rounded=0;whiteSpace=wrap;html=0;fillColor=#f5f5f5;strokeColor=#666666;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="455" y="1420" width="530" height="85" as="geometry" />
+        </mxCell>
+        <mxCell id="p3_plot_transfer" value="Plot Transfer Curve (I_D-V_GS):
+Log scale + linear / gm twin-axis" style="shape=parallelogram;perimeter=parallelogramPerimeter;whiteSpace=wrap;html=0;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="455" y="1540" width="530" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="p3_output_sweep" value="Output Sweep (I_D-V_DS):
+For each V_GS: ramp V_DS 0 &#8594; V_DS_max
+Plot output characteristics" style="rounded=0;whiteSpace=wrap;html=0;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="455" y="1660" width="530" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="p3_end" value="END: I-V characterization complete" style="ellipse;whiteSpace=wrap;html=0;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=16;fontStyle=1;" parent="1" vertex="1">
+          <mxGeometry x="550" y="1810" width="440" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="p3_e1" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p3_start" target="p3_eq" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p3_e2" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p3_eq" target="p3_switch" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p3_e3" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p3_switch" target="p3_ramp_vds" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p3_e4" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p3_ramp_vds" target="p3_sweep_label" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p3_e5" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p3_sweep_label" target="p3_solve" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p3_e6" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p3_solve" target="p3_converged" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p3_e7" value="no" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p3_converged" target="p3_restore" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p3_e8" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p3_restore" target="p3_small" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p3_e9" value="yes" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p3_small" target="p3_skip" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p3_e10" value="no &#8212; retry" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p3_small" target="p3_solve" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="-110" y="1008" />
+              <mxPoint x="-110" y="748" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p3_e11" value="yes" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p3_converged" target="p3_record" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p3_e12" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p3_record" target="p3_cont_dec" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p3_e13" value="yes" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p3_cont_dec" target="p3_cont_error" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p3_e14" value="no" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p3_cont_dec" target="p3_more" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p3_e15" value="yes" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p3_more" target="p3_solve" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1550" y="1318" />
+              <mxPoint x="1550" y="748" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p3_e16" value="no" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p3_more" target="p3_fom" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p3_e17" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p3_fom" target="p3_plot_transfer" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p3_e18" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p3_plot_transfer" target="p3_output_sweep" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p3_e19" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p3_output_sweep" target="p3_end" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="page4" name="4. Execution Modes">
+    <mxGraphModel dx="1434" dy="884" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1600" pageHeight="1200" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="p4_title" value="SOLVER MoS&#8322; FET &#8212; execution modes (CLI)" style="text;html=0;align=center;fontSize=24;fontStyle=1;" parent="1" vertex="1">
+          <mxGeometry x="190" y="20" width="1200" height="45" as="geometry" />
+        </mxCell>
+        <mxCell id="p4_start" value="START" style="ellipse;whiteSpace=wrap;html=0;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=16;fontStyle=1;" parent="1" vertex="1">
+          <mxGeometry x="670" y="85" width="190" height="55" as="geometry" />
+        </mxCell>
+        <mxCell id="p4_args" value="Parse CLI Arguments:
+--iv, --vds, --rc, --self-consistent-rc
+--vdw-contact-file, --compare-comsol, --compare-compact
+--compare-rc, --plot-geometry, --fermi2d
+--vsat, --theta-mob, --schottky-barrier, --contact-velocity
+--uniform-diagonals, --baseline-json, --vtk-prefix" style="shape=parallelogram;perimeter=parallelogramPerimeter;whiteSpace=wrap;html=0;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="385" y="175" width="760" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="p4_config" value="Create MoS2FETConfig
+L_ch=10nm, t_ox=3nm, &#954;_ox=20, vds_supply, crossed_diagonals, etc." style="rounded=0;whiteSpace=wrap;html=0;fillColor=#f5f5f5;strokeColor=#666666;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="455" y="345" width="530" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="p4_vdw_dec" value="--vdw-contact-file?" style="rhombus;whiteSpace=wrap;html=0;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="690" y="460" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="p4_vdw_load" value="load_vdw_contact_parameters():
+Set Rc, Schottky barrier, contact velocity
+self_consistent_rc = True" style="rounded=0;whiteSpace=wrap;html=0;fillColor=#f5f5f5;strokeColor=#666666;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="70" y="465" width="560" height="85" as="geometry" />
+        </mxCell>
+        <mxCell id="p4_mesh" value="Build Mesh + Setup Physics
+sim.build_mesh() &#8594; sim.setup_physics()" style="rounded=0;whiteSpace=wrap;html=0;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="455" y="600" width="530" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="p4_mode_dec" value="Execution Mode?" style="rhombus;whiteSpace=wrap;html=0;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="680" y="720" width="170" height="105" as="geometry" />
+        </mxCell>
+        <mxCell id="p4_plot_geom" value="--plot-geometry
+Export VTK + render PNG/SVG" style="rounded=0;whiteSpace=wrap;html=0;fillColor=#f5f5f5;strokeColor=#666666;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="20" y="880" width="200" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="p4_comsol" value="--compare-comsol
+Compare with COMSOL
+reference (JSON/CSV)" style="rounded=0;whiteSpace=wrap;html=0;fillColor=#f5f5f5;strokeColor=#666666;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="240" y="880" width="200" height="85" as="geometry" />
+        </mxCell>
+        <mxCell id="p4_compact" value="--compare-compact
+Benchmark vs 1D
+analytical compact model" style="rounded=0;whiteSpace=wrap;html=0;fillColor=#f5f5f5;strokeColor=#666666;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="460" y="880" width="200" height="85" as="geometry" />
+        </mxCell>
+        <mxCell id="p4_rc" value="--compare-rc
+Compare ideal / post-proc /
+self-consistent Rc" style="rounded=0;whiteSpace=wrap;html=0;fillColor=#f5f5f5;strokeColor=#666666;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="680" y="880" width="200" height="85" as="geometry" />
+        </mxCell>
+        <mxCell id="p4_iv" value="--iv
+I-V sweeps + plots
+(see Page 3)" style="rounded=0;whiteSpace=wrap;html=0;fillColor=#f5f5f5;strokeColor=#666666;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="900" y="880" width="200" height="85" as="geometry" />
+        </mxCell>
+        <mxCell id="p4_eq_only" value="equilibrium_only
+Equilibrium + gate
+validation only" style="rounded=0;whiteSpace=wrap;html=0;fillColor=#f5f5f5;strokeColor=#666666;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="1120" y="880" width="200" height="85" as="geometry" />
+        </mxCell>
+        <mxCell id="p4_baseline" value="Default (no flag)
+Full validation suite +
+mesh convergence +
+baseline export (Page 2)" style="rounded=0;whiteSpace=wrap;html=0;fillColor=#f5f5f5;strokeColor=#666666;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="1340" y="880" width="200" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="p4_end" value="END" style="ellipse;whiteSpace=wrap;html=0;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=16;fontStyle=1;" parent="1" vertex="1">
+          <mxGeometry x="670" y="1050" width="190" height="55" as="geometry" />
+        </mxCell>
+        <mxCell id="p4_e1" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p4_start" target="p4_args" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p4_e2" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p4_args" target="p4_config" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p4_e3" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p4_config" target="p4_vdw_dec" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p4_e4" value="yes" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p4_vdw_dec" target="p4_vdw_load" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p4_e5" value="no" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p4_vdw_dec" target="p4_mesh" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p4_e6" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p4_vdw_load" target="p4_mesh" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p4_e7" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p4_mesh" target="p4_mode_dec" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p4_e8" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p4_mode_dec" target="p4_plot_geom" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p4_e9" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p4_mode_dec" target="p4_comsol" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p4_e10" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p4_mode_dec" target="p4_compact" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p4_e11" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p4_mode_dec" target="p4_rc" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p4_e12" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p4_mode_dec" target="p4_iv" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p4_e13" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p4_mode_dec" target="p4_eq_only" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p4_e14" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p4_mode_dec" target="p4_baseline" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p4_e15" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p4_plot_geom" target="p4_end" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p4_e16" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p4_comsol" target="p4_end" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p4_e17" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p4_compact" target="p4_end" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p4_e18" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p4_rc" target="p4_end" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p4_e19" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p4_iv" target="p4_end" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p4_e20" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p4_eq_only" target="p4_end" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p4_e21" style="endArrow=block;html=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="p4_baseline" target="p4_end" edge="1">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

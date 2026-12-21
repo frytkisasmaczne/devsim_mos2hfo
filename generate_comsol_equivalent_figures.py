@@ -141,11 +141,12 @@ def run_sim1_equilibrium():
     x, n, _ = solve_and_extract_profile(cfg, v_gate=0.0)
     fig, ax = plt.subplots(figsize=(6.5, 4.8), dpi=200)
     ax.plot(x, n / 1e25, color="blue", lw=2.0)
-    print(f"halo halo {max(x)} {min(x)} {len(x)}")
     ax.set_title(r"Line Graph: Electron concentration ($\mathrm{1/m^3}$)", fontsize=11, fontweight="bold")
     ax.set_xlabel("x-coordinate (nm)", fontsize=10, fontweight="bold")
     ax.set_ylabel(r"Electron concentration ($\mathrm{1/m^3}$)  $\times 10^{25}$", fontsize=10, fontweight="bold")
     ax.set_xlim(0, 300)
+    ax.set_ylim(0.998, 1.088)
+    ax.set_yticks(np.arange(1.000, 1.088, 0.005))
     ax.grid(True, ls=":", alpha=0.6)
     plt.tight_layout()
     p = os.path.join(HERE, "comsol_sim1_electron_density_eq.png")
@@ -227,16 +228,16 @@ def run_sim3_length_scaling():
 
 def run_output_sweeps():
     nd_configs = [
-        (1.0e19, "comsol_sim4_id_vd_nd1e19.png", r"Simulation 4: $N_D = 10^{19}\ \mathrm{1/cm^3}$", 5.5e-4),
-        (5.0e18, "comsol_sim5_id_vd_nd5e18.png", r"Simulation 5: $N_D = 5 \times 10^{18}\ \mathrm{1/cm^3}$", 4.0e-4),
-        (1.5e18, "comsol_sim6_id_vd_nd1.5e18.png", r"Simulation 6: $N_D = 1.5 \times 10^{18}\ \mathrm{1/cm^3}$", 2.5e-4),
+        (1.0e19, "comsol_sim4_id_vd_nd1e19.png", r"Simulation 4: $N_D = 10^{19}\ \mathrm{1/cm^3}$"),
+        (5.0e18, "comsol_sim5_id_vd_nd5e18.png", r"Simulation 5: $N_D = 5 \times 10^{18}\ \mathrm{1/cm^3}$"),
+        (1.5e18, "comsol_sim6_id_vd_nd1.5e18.png", r"Simulation 6: $N_D = 1.5 \times 10^{18}\ \mathrm{1/cm^3}$"),
     ]
     vds_grid = np.array([0.0, 2.0, 4.0, 6.0, 8.0, 10.0])
     vg_targets = [1.0, 2.0, 3.0]
     colors_out = {1.0: ("#3b82f6", "^"), 2.0: ("#ef4444", "o"), 3.0: ("#4b5563", "s")}
     W = 10.0e-4; mu = 30.0; Cox = (20.0 * EPS0) / (100.0 * NM); vsat = 2.0e6; L_cm = 300 * NM
     paths = []
-    for nd_val, filename, title_str, y_max in nd_configs:
+    for nd_val, filename, title_str in nd_configs:
         print(f"\n--- Output sweep Nd={nd_val:.2e} ({filename}) ---")
         fig, ax = plt.subplots(figsize=(6.5, 4.8), dpi=200)
         n0 = nd_val * (0.65 * NM)
@@ -255,7 +256,8 @@ def run_output_sweeps():
         ax.set_xlabel(r"$V_{ds}$ (V)", fontsize=11, fontweight="bold")
         ax.set_ylabel(r"$I_d$ (A)", fontsize=11, fontweight="bold")
         ax.set_title(f"{title_str}  ($L_{{ch}} = 300$ nm)", fontsize=11)
-        ax.set_xlim(-0.5, 10.5); ax.set_ylim(-0.2e-4, y_max)
+        ax.set_xlim(-0.5, 10.5)
+        ax.margins(y=0.05)
         ax.yaxis.set_major_formatter(mticker.ScalarFormatter(useMathText=True))
         ax.ticklabel_format(style="sci", axis="y", scilimits=(0, 0))
         ax.legend(loc="upper left", fontsize=9, frameon=True)
@@ -329,7 +331,7 @@ def make_lit_figures():
 
 def main():
     print("=" * 70)
-    print("COMSOL-EQUIVALENT DEVSIM FIGURE GENERATION SUITE")
+    print("DEVSIM FIGURE GENERATION SUITE")
     print("=" * 70)
     make_geometry_diagram()
     make_mesh_visualization()
