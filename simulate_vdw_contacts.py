@@ -26,6 +26,11 @@ from ase import Atoms
 from ase.build import fcc111, mx2
 import numpy as np
 
+# Project paths for generated outputs
+PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
+OUTPUT_DIR = os.path.join(PROJECT_ROOT, "output")
+os.makedirs(OUTPUT_DIR, exist_ok=True)
+
 
 # ==============================================================================
 # 1. PARAMETERS & ATOMISTIC CONSTANTS
@@ -315,8 +320,8 @@ def parse_args():
         help="Contact sheet resistance in Ohm/sq (default: 50,000 Ohm/sq)"
     )
     parser.add_argument(
-        "--out", type=str, default="vdw_contact_parameters.json",
-        help="Output JSON file path (default: vdw_contact_parameters.json)"
+        "--out", type=str, default=None,
+        help="Output JSON file path (default: output/vdw_contact_parameters.json)"
     )
     parser.add_argument(
         "--print-all-metals", action="store_true",
@@ -327,6 +332,8 @@ def parse_args():
 
 def main():
     args = parse_args()
+    if args.out is None:
+        args.out = os.path.join(OUTPUT_DIR, "vdw_contact_parameters.json")
 
     print("=" * 70)
     print("ASE-Driven MoS2 / Metal van der Waals Contact Simulation")

@@ -1,0 +1,21 @@
+# MoS2 FET DEVSIM Simulation — Python dependencies
+# Install with:  pip install -r requirements.txt
+#
+# Python 3.14+ required (devsim 2.11 needs CPython 3.14).
+
+ase==3.29.0
+contourpy==1.4.0
+cycler==0.12.1
+devsim==2.11.2
+fonttools==4.68.0
+gmsh==4.15.2
+kiwisolver==1.5.1
+matplotlib==3.11.2
+numpy==2.5.4
+packaging==26.3
+pillow==13.0.0
+pyparsing==3.3.3
+python-dateutil==4.0.0
+scipy==1.18.1
+typing_extensions==4.16.0
+tzdata==2026.6

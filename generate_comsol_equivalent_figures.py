@@ -28,7 +28,7 @@ import matplotlib.pyplot as plt
 import matplotlib.patches as patches
 import matplotlib.ticker as mticker
 
-from mos2_fet_devsim import MoS2FETConfig, MoS2FETSimulation
+from mos2_fet_devsim import MoS2FETConfig, MoS2FETSimulation, OUTPUT_DIR, ASSETS_DIR
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -94,7 +94,7 @@ def make_geometry_diagram():
     ax.set_aspect("equal")
     ax.set_axis_off()
     plt.tight_layout()
-    p = os.path.join(HERE, "comsol_geometry_diagram.png")
+    p = os.path.join(OUTPUT_DIR, "comsol_geometry_diagram.png")
     plt.savefig(p)
     plt.close(fig)
     print(f"Saved: {p}")
@@ -108,13 +108,13 @@ def make_mesh_visualization():
     sim = MoS2FETSimulation(cfg)
     sim.build_mesh()
     sim.setup_physics()
-    vtk_prefix = os.path.join(HERE, "mos2_fet_geometry")
+    vtk_prefix = os.path.join(OUTPUT_DIR, "mos2_fet_geometry")
     sim.export_vtk_geometry(vtk_prefix=vtk_prefix)
-    p = os.path.join(HERE, "comsol_mesh_visualization.png")
+    p = os.path.join(OUTPUT_DIR, "comsol_mesh_visualization.png")
     render_vtk_device_geometry(
         vtm_path=f"{vtk_prefix}.vtm",
         png_path=p,
-        svg_path=os.path.join(HERE, "comsol_mesh_visualization.svg"),
+        svg_path=os.path.join(OUTPUT_DIR, "comsol_mesh_visualization.svg"),
     )
     print(f"Saved: {p}")
     return p
@@ -134,7 +134,7 @@ def run_sim1_equilibrium():
     ax.set_yticks(np.arange(1.000, 1.008, 0.002))
     ax.grid(True, ls=":", alpha=0.6)
     plt.tight_layout()
-    p = os.path.join(HERE, "comsol_sim1_electron_density_eq.png")
+    p = os.path.join(OUTPUT_DIR, "comsol_sim1_electron_density_eq.png")
     plt.savefig(p)
     plt.close(fig)
     print(f"Saved: {p}  (center n = {n[len(n)//2]:.3e} 1/m^3)")
@@ -165,7 +165,7 @@ def run_sim2_vg_sweep():
     ax.text(450, (ymax + ymin) / 2, r"$V_g$", fontsize=14, color="#1d4ed8", fontweight="bold")
     ax.legend(fontsize=9)
     plt.tight_layout()
-    p = os.path.join(HERE, "comsol_sim2_electron_density_vg.png")
+    p = os.path.join(OUTPUT_DIR, "comsol_sim2_electron_density_vg.png")
     plt.savefig(p)
     plt.close(fig)
     print(f"Saved: {p}")
@@ -204,7 +204,7 @@ def run_sim3_length_scaling():
     ax.yaxis.set_major_formatter(mticker.ScalarFormatter(useMathText=True))
     ax.ticklabel_format(style="sci", axis="y", scilimits=(0, 0))
     plt.tight_layout()
-    p = os.path.join(HERE, "comsol_sim3_id_vg_length_scaling.png")
+    p = os.path.join(OUTPUT_DIR, "comsol_sim3_id_vg_length_scaling.png")
     plt.savefig(p)
     plt.close(fig)
     print(f"Saved: {p}")
@@ -248,7 +248,7 @@ def run_output_sweeps():
         ax.legend(loc="upper left", fontsize=9, frameon=True)
         ax.grid(True, ls=":", alpha=0.6)
         plt.tight_layout()
-        p = os.path.join(HERE, filename)
+        p = os.path.join(OUTPUT_DIR, filename)
         plt.savefig(p); plt.close(fig)
         print(f"Saved: {p}")
         paths.append(p)
@@ -275,7 +275,7 @@ def make_lit_figures():
     ax2.set_xlabel("$V_d$ (V)", fontsize=9); ax2.set_ylabel("$I_d$ ($\\mu$A)", fontsize=9)
     ax2.grid(True, ls=":", alpha=0.6); ax2.legend(fontsize=8)
     plt.tight_layout()
-    p1 = os.path.join(HERE, "comsol_lit_pelagalli_2020.png")
+    p1 = os.path.join(OUTPUT_DIR, "comsol_lit_pelagalli_2020.png")
     plt.savefig(p1); plt.close(fig); paths.append(p1); print(f"Saved: {p1}")
 
     # Radhakrishnan 2023 - DIBL (Slide 14)
@@ -292,7 +292,7 @@ def make_lit_figures():
     ax2.set_xlabel("$L_{ch}$ (nm)", fontsize=9); ax2.set_ylabel("DIBL (mV/V)", fontsize=9)
     ax2.grid(True, ls=":", alpha=0.6)
     plt.tight_layout()
-    p2 = os.path.join(HERE, "comsol_lit_radhakrishnan_2023.png")
+    p2 = os.path.join(OUTPUT_DIR, "comsol_lit_radhakrishnan_2023.png")
     plt.savefig(p2); plt.close(fig); paths.append(p2); print(f"Saved: {p2}")
 
     # Arutchelvan 2021 - Schottky barriers (Slide 16)
@@ -309,7 +309,7 @@ def make_lit_figures():
     ax2.set_xlabel("$L_{cont}$ (nm)", fontsize=9); ax2.set_ylabel("$I_d$ ($\\mu$A) at $V_d=1$ V", fontsize=9)
     ax2.grid(True, ls=":", alpha=0.6)
     plt.tight_layout()
-    p3 = os.path.join(HERE, "comsol_lit_arutchelvan_2021.png")
+    p3 = os.path.join(OUTPUT_DIR, "comsol_lit_arutchelvan_2021.png")
     plt.savefig(p3); plt.close(fig); paths.append(p3); print(f"Saved: {p3}")
     return paths
 

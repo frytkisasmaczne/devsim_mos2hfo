@@ -23,6 +23,22 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 import numpy as np
 
+# Project paths for generated outputs and reference assets
+PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
+OUTPUT_DIR = os.path.join(PROJECT_ROOT, "output")
+ASSETS_DIR = os.path.join(PROJECT_ROOT, "assets")
+os.makedirs(OUTPUT_DIR, exist_ok=True)
+
+
+def _output_path(filename: str) -> str:
+    """Resolve a filename relative to the output directory."""
+    return os.path.join(OUTPUT_DIR, filename)
+
+
+def _assets_path(filename: str) -> str:
+    """Resolve a filename relative to the assets directory."""
+    return os.path.join(ASSETS_DIR, filename)
+
 
 # ==============================================================================
 # 1. PARAMETER CONFIGURATION
@@ -1168,7 +1184,7 @@ class MoS2FETSimulation:
         vgs_values=(-0.10, 0.0, 0.20, 0.50),
         vds_max=0.50,
         vds_step=0.025,
-        save_path="mos2_fet_idvd.png",
+        save_path=_output_path("mos2_fet_idvd.png"),
     ):
         """Sweeps V_DS from 0 to vds_max for multiple fixed V_GS biases and plots I_D-V_DS."""
         dev = self.device_name
@@ -1803,7 +1819,9 @@ class MoS2FETSimulation:
             "Peak gm (uS/um)": gm_peak
         }
 
-    def plot_results(self, save_path="mos2_fet_idvg.png"):
+    def plot_results(self, save_path=None):
+        if save_path is None:
+            save_path = _output_path("mos2_fet_idvg.png")
         """Generates transfer and transconductance curves using raw strings."""
         fom = self.extract_figures_of_merit()
 
@@ -1855,8 +1873,10 @@ class MoS2FETSimulation:
         plt.close(fig)
         print(f"Transfer curve completed! Plot saved to {save_path}")
 
-    def export_vtk_geometry(self, vtk_prefix: str = "mos2_fet_geometry") -> str:
+    def export_vtk_geometry(self, vtk_prefix=None):
         """Exports DEVSIM device mesh, regions, and contact data to VTK XML multiblock format (.vtm + .vtu)."""
+        if vtk_prefix is None:
+            vtk_prefix = _output_path("mos2_fet_geometry")
         stem = vtk_prefix[:-4] if vtk_prefix.endswith(".vtu") else vtk_prefix
         # Ensure contact boundary condition parameters exist before write_devices evaluates models
         try:
@@ -1872,11 +1892,17 @@ class MoS2FETSimulation:
 
     def plot_geometry(
         self,
-        vtk_prefix: str = "mos2_fet_geometry",
-        png_path: str = "mos2_fet_geometry.png",
-        svg_path: str = "mos2_fet_geometry.svg",
+        vtk_prefix=None,
+        png_path=None,
+        svg_path=None,
     ) -> dict:
         """Exports device geometry to VTK intermediate and renders open-source PNG and vector SVG visualizations."""
+        if vtk_prefix is None:
+            vtk_prefix = _output_path("mos2_fet_geometry")
+        if png_path is None:
+            png_path = _output_path("mos2_fet_geometry.png")
+        if svg_path is None:
+            svg_path = _output_path("mos2_fet_geometry.svg")
         vtm_path = self.export_vtk_geometry(vtk_prefix=vtk_prefix)
         return render_vtk_device_geometry(vtm_path=vtm_path, png_path=png_path, svg_path=svg_path)
 
@@ -1991,9 +2017,9 @@ def identify_region_from_points(pts: np.ndarray) -> str:
 
 
 def render_vtk_device_geometry(
-    vtm_path: str = "mos2_fet_geometry.vtm",
-    png_path: str = "mos2_fet_geometry.png",
-    svg_path: str = "mos2_fet_geometry.svg",
+    vtm_path=None,
+    png_path=None,
+    svg_path=None,
 ) -> dict:
     """Renders human-readable PNG and vector SVG visualizations of the DEVSIM device geometry.
 
@@ -2001,6 +2027,12 @@ def render_vtk_device_geometry(
     unstructured grids, reconstructing the exact finite-volume triangulation,
     material regions, dielectric interfaces, and contact nodes (Dirichlet and circuit-coupled).
     """
+    if vtm_path is None:
+        vtm_path = _output_path("mos2_fet_geometry.vtm")
+    if png_path is None:
+        png_path = _output_path("mos2_fet_geometry.png")
+    if svg_path is None:
+        svg_path = _output_path("mos2_fet_geometry.svg")
     base_dir = os.path.dirname(vtm_path) or "."
     tree = ET.parse(vtm_path)
     root = tree.getroot()
@@ -2287,7 +2319,7 @@ def render_vtk_device_geometry(
 def run_rc_comparison(
     base_config: MoS2FETConfig,
     rc_ohm_um: float = 124.0,
-    save_path: str = "mos2_fet_rc_comparison.png",
+    save_path: str | None = None,
 ):
     """Compare ideal contacts (Rc=0), post-processed Rc, and self-consistent circuit-coupled Rc."""
     # 1. Ideal contacts (Rc = 0) + post-processed voltage shift
@@ -2345,6 +2377,8 @@ def run_rc_comparison(
         f"(V_DS,int(V_GS=1V)={sim_sc.vds_int_list[-1]:.4f} V)"
     )
 
+    if save_path is None:
+        save_path = _output_path("mos2_fet_rc_comparison.png")
     if save_path:
         fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 5))
         ax1.plot(
@@ -2546,7 +2580,7 @@ class AnalyticalMoS2CompactModel:
 
 def run_compact_model_comparison(
     base_config: MoS2FETConfig,
-    save_path: str = "mos2_fet_compact_comparison.png",
+    save_path: str | None = None,
 ):
     """Benchmark 2D DEVSIM finite-volume solution against the 1D analytical compact model."""
     cfg = MoS2FETConfig(
@@ -2603,6 +2637,8 @@ def run_compact_model_comparison(
         f"1D Screened={id_screened_low[2]:.6g} uA/um (rel_diff={rel_err_vg0_1mv:.3%})"
     )
 
+    if save_path is None:
+        save_path = _output_path("mos2_fet_compact_comparison.png")
     if save_path:
         fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 5))
         ax1.plot(vg_low, id_devsim_low, "o-", color="#2980b9", lw=2.2, label="2D DEVSIM FVM")
@@ -2650,11 +2686,15 @@ def run_compact_model_comparison(
 
 
 def compare_with_comsol_reference(
-    devsim_baseline_json: str = "comsol_devsim_baseline.json",
+    devsim_baseline_json: str | None = None,
     comsol_reference_path: str = "",
-    save_plot_path: str = "mos2_fet_comsol_vs_devsim.png",
+    save_plot_path: str | None = None,
 ):
     """Compare frozen DEVSIM baseline package against a COMSOL JSON/CSV export."""
+    if devsim_baseline_json is None:
+        devsim_baseline_json = _assets_path("comsol_devsim_baseline.json")
+    if save_plot_path is None:
+        save_plot_path = _output_path("mos2_fet_comsol_vs_devsim.png")
     with open(devsim_baseline_json, "r", encoding="utf-8") as fh:
         devsim_pkg = json.load(fh)
 
@@ -2777,7 +2817,7 @@ def export_baseline_package(
     high_bias_drain_steps: list,
     high_bias_profile: dict,
     mesh_convergence: list,
-    save_path: str = "comsol_devsim_baseline.json",
+    save_path: str | None = None,
 ):
     """Freeze and export the mandatory Section 13 COMSOL-versus-DEVSIM baseline comparison package."""
     cfg = sim.cfg
@@ -2880,6 +2920,8 @@ def export_baseline_package(
             "transport_VG0_VDS0p5V": high_bias_profile,
         },
     }
+    if save_path is None:
+        save_path = _output_path("comsol_devsim_baseline.json")
     with open(save_path, "w", encoding="utf-8") as fh:
         json.dump(package, fh, indent=2)
     print(f"\nFrozen COMSOL-vs-DEVSIM baseline comparison package exported to {save_path}")
@@ -3102,8 +3144,8 @@ if __name__ == "__main__":
     parser.add_argument(
         "--baseline-json",
         type=str,
-        default="comsol_devsim_baseline.json",
-        help="Output path for the frozen COMSOL-vs-DEVSIM baseline comparison JSON package",
+        default=None,
+        help="Output path for the frozen COMSOL-vs-DEVSIM baseline comparison JSON package (default: output/comsol_devsim_baseline.json)",
     )
     parser.add_argument(
         "--plot-geometry",
@@ -3113,20 +3155,20 @@ if __name__ == "__main__":
     parser.add_argument(
         "--geometry-png",
         type=str,
-        default="mos2_fet_geometry.png",
-        help="Output path for rendered geometry PNG image (default: mos2_fet_geometry.png)",
+        default=None,
+        help="Output path for rendered geometry PNG image (default: output/mos2_fet_geometry.png)",
     )
     parser.add_argument(
         "--geometry-svg",
         type=str,
-        default="mos2_fet_geometry.svg",
-        help="Output path for rendered geometry vector SVG image (default: mos2_fet_geometry.svg)",
+        default=None,
+        help="Output path for rendered geometry vector SVG image (default: output/mos2_fet_geometry.svg)",
     )
     parser.add_argument(
         "--vtk-prefix",
         type=str,
-        default="mos2_fet_geometry",
-        help="Base stem for intermediate VTK export files (default: mos2_fet_geometry)",
+        default=None,
+        help="Base stem for intermediate VTK export files (default: output/mos2_fet_geometry)",
     )
     parser.add_argument(
         "--uniform-diagonals",
@@ -3134,6 +3176,16 @@ if __name__ == "__main__":
         help="Use DEVSIM native uniform UL->LR diagonal mesh (default: crossed/alternating diagonals)",
     )
     args = parser.parse_args()
+
+    # Resolve None defaults to output/ paths
+    if args.baseline_json is None:
+        args.baseline_json = _output_path("comsol_devsim_baseline.json")
+    if args.geometry_png is None:
+        args.geometry_png = _output_path("mos2_fet_geometry.png")
+    if args.geometry_svg is None:
+        args.geometry_svg = _output_path("mos2_fet_geometry.svg")
+    if args.vtk_prefix is None:
+        args.vtk_prefix = _output_path("mos2_fet_geometry")
 
     sim_config = MoS2FETConfig(
         L_ch_nm=10.0,
@@ -3172,20 +3224,20 @@ if __name__ == "__main__":
         compare_with_comsol_reference(
             devsim_baseline_json=args.baseline_json,
             comsol_reference_path=args.compare_comsol,
-            save_plot_path="mos2_fet_comsol_vs_devsim.png",
+            save_plot_path=_output_path("mos2_fet_comsol_vs_devsim.png"),
         )
     elif args.compare_compact:
-        run_compact_model_comparison(sim_config, save_path="mos2_fet_compact_comparison.png")
+        run_compact_model_comparison(sim_config, save_path=_output_path("mos2_fet_compact_comparison.png"))
     elif args.compare_rc:
         rc_val = sim_config.Rc_Ohm_um if sim_config.Rc_Ohm_um > 0.0 else (args.rc if args.rc > 0.0 else 124.0)
-        run_rc_comparison(sim_config, rc_ohm_um=rc_val, save_path="mos2_fet_rc_comparison.png")
+        run_rc_comparison(sim_config, rc_ohm_um=rc_val, save_path=_output_path("mos2_fet_rc_comparison.png"))
     elif args.iv:
         sim.run_sweep()
         fom = sim.extract_figures_of_merit()
         for k, v in fom.items():
             print(f"  {k}: {v:.4g}")
-        sim.plot_results(save_path="mos2_fet_idvg.png")
-        sim.run_output_sweep(vds_max=args.vds, save_path="mos2_fet_idvd.png")
+        sim.plot_results(save_path=_output_path("mos2_fet_idvg.png"))
+        sim.run_output_sweep(vds_max=args.vds, save_path=_output_path("mos2_fet_idvd.png"))
     elif sim_config.equilibrium_only:
         sim.solve_equilibrium()
         sim.validate_gate_equilibrium()

@@ -2,41 +2,87 @@
 
 This document explains the model, its present validation status, and the protocol required for a defensible COMSOL-versus-DEVSIM comparison.
 
-## How to run
-
-From the workspace root (`/home/uso/devsim_env`):
+## Quick start
 
 ```bash
-# Run the baseline validation suite and export comsol_devsim_baseline.json
-cd src && source ../bin/activate && python mos2_fet_devsim.py
+# 1. Clone the repository
+git clone git@github.com:frytkisasmaczne/devsim_mos2hfo.git
+cd devsim_mos2hfo
+
+# 2. Create a virtual environment (Python 3.14+ required)
+python3.14 -m venv .venv
+source .venv/bin/activate
+
+# 3. Install dependencies
+pip install -r requirements.txt
+
+# 4. Run the baseline validation suite
+python mos2_fet_devsim.py
+```
+
+## Project layout
+
+```
+.
+├── mos2_fet_devsim.py              # Main DEVSIM simulation engine + CLI
+├── simulate_vdw_contacts.py         # ASE atomistic vdW contact resistance simulation
+├── generate_comsol_equivalent_figures.py  # COMSOL-equivalent figure generation suite
+├── build_presentation.py            # Self-contained HTML slide deck builder
+├── requirements.txt                 # Pinned Python dependencies
+├── tests/                           # Standalone DEVSIM test scripts
+│   ├── test_sim2.py
+│   └── test_comsol_mesh.py
+├── assets/                          # Reference data (committed)
+│   ├── comsol_devsim_baseline.json   # Frozen COMSOL-vs-DEVSIM baseline
+│   ├── vdw_contact_parameters.json  # ASE-computed vdW contact parameters
+│   └── *.drawio                     # Solver flow diagrams
+└── output/                          # Generated files (gitignored)
+    ├── *.png                        # Simulation figures
+    ├── *.svg                        # Vector graphics
+    ├── *.vtu / *.vtm / *.visit      # VTK mesh exports
+    └── *.html                       # Presentation deck
+```
+
+## How to run
+
+From the project root (with the venv activated):
+
+```bash
+# Run the baseline validation suite and export output/comsol_devsim_baseline.json
+python mos2_fet_devsim.py
 
 # Run coupled I_D-V_GS transfer and I_D-V_DS output curves (ideal contacts, Rc = 0)
-cd src && source ../bin/activate && python mos2_fet_devsim.py --iv
+python mos2_fet_devsim.py --iv
 
 # Compare ideal contacts (Rc=0), post-processed Rc, and self-consistent circuit Rc (124 Ohm*um)
-cd src && source ../bin/activate && python mos2_fet_devsim.py --compare-rc --rc 124.0
+python mos2_fet_devsim.py --compare-rc --rc 124.0
 
 # Benchmark 2D DEVSIM FVM against the 1D Pao-Sah / contact-screened analytical compact model
-cd src && source ../bin/activate && python mos2_fet_devsim.py --compare-compact
+python mos2_fet_devsim.py --compare-compact
 
 # Compare frozen DEVSIM baseline against a COMSOL JSON/CSV export
-cd src && source ../bin/activate && python mos2_fet_devsim.py --compare-comsol comsol_reference.json
+python mos2_fet_devsim.py --compare-comsol comsol_reference.json
 
 # Run coupled I-V sweeps with 2D Fermi-Dirac quantum capacitance, vertical/lateral mobility degradation, and Schottky/thermionic contacts
-cd src && source ../bin/activate && python mos2_fet_devsim.py --iv --fermi2d --theta-mob 0.25 --vsat 4.0e6 --self-consistent-rc --rc 124.0 --schottky-barrier 0.02 --contact-velocity 1.0e7
+python mos2_fet_devsim.py --iv --fermi2d --theta-mob 0.25 --vsat 4.0e6 --self-consistent-rc --rc 124.0 --schottky-barrier 0.02 --contact-velocity 1.0e7
 
 # Run atomistic ASE van der Waals gap simulation across contact metals and export JSON parameters
-cd src && source ../bin/activate && python simulate_vdw_contacts.py --metal Bi --print-all-metals --out vdw_contact_parameters.json
+python simulate_vdw_contacts.py --metal Bi --print-all-metals
 
 # Run DEVSIM sweeps directly ingesting the ASE-computed vdW contact parameters
-cd src && source ../bin/activate && python mos2_fet_devsim.py --iv --vdw-contact-file vdw_contact_parameters.json
+python mos2_fet_devsim.py --iv --vdw-contact-file assets/vdw_contact_parameters.json
 
 # Export device to VTK intermediate (.vtm/.vtu) and render geometry to human-readable PNG and vector SVG
-cd src && source ../bin/activate && python mos2_fet_devsim.py --plot-geometry
+python mos2_fet_devsim.py --plot-geometry
+
+# Generate all COMSOL-equivalent figures
+python generate_comsol_equivalent_figures.py
 
 # Build the self-contained HTML slide deck (embeds all DEVSIM figures as base64)
-cd src && source ../bin/activate && python build_presentation.py
+python build_presentation.py
 ```
+
+All generated outputs (figures, VTK files, presentation HTML) are written to `output/`.
 
 Running `python mos2_fet_devsim.py` executes the complete fallback-free validation sequence:
 
@@ -46,7 +92,7 @@ Running `python mos2_fet_devsim.py` executes the complete fallback-free validati
 - a low-bias $V_G$ sweep ($-0.1\ \mathrm{V} \to +0.2\ \mathrm{V}$),
 - high-bias $V_{DS}$ continuation ($1\ \mathrm{mV} \to 0.5\ \mathrm{V}$) recording every accepted step,
 - a coarse/medium/fine mesh-convergence study,
-- export of the frozen COMSOL-versus-DEVSIM baseline comparison package to `comsol_devsim_baseline.json`.
+- export of the frozen COMSOL-versus-DEVSIM baseline comparison package to `output/comsol_devsim_baseline.json`.
 
 ## 1. What this program is
 
@@ -64,7 +110,7 @@ It has three major phases:
 
 1. `build_mesh()` creates geometry, interfaces, and contacts.
 2. `setup_physics()` creates node models, edge models, equations, boundary conditions, and optional DEVSIM circuit nodes for self-consistent contact resistance.
-3. `solve_equilibrium()`, validation audits, `run_sweep()`, and `run_output_sweep()` execute the baseline validation suite (`comsol_devsim_baseline.json`) and full coupled $I_D$–$V_{GS}$ / $I_D$–$V_{DS}$ sweeps.
+3. `solve_equilibrium()`, validation audits, `run_sweep()`, and `run_output_sweep()` execute the baseline validation suite (`output/comsol_devsim_baseline.json`) and full coupled $I_D$–$V_{GS}$ / $I_D$–$V_{DS}$ sweeps.
 
 ---
 
@@ -309,15 +355,15 @@ The default validation suite (`python mos2_fet_devsim.py`, $R_c = 0$) verifies t
 - a coupled low-bias gate sweep ($V_G = -0.10\ \mathrm{V} \to +0.20\ \mathrm{V}$ at $V_{DS} = 1\ \mathrm{mV}$) converges smoothly from depletion ($I_D = 2.49\times 10^{-4}\ \mu\mathrm{A}/\mu\mathrm{m}$, $\mathrm{SS} \approx 61.3\ \mathrm{mV/dec}$ near $-0.1\ \mathrm{V}$) to accumulation ($I_D = 0.222\ \mu\mathrm{A}/\mu\mathrm{m}$);
 - a 16-step high-bias drain continuation ($V_{DS} = 1\ \mathrm{mV} \to 0.50\ \mathrm{V}$ at $V_G = 0\ \mathrm{V}$) converges with $I_D = 0.3043\ \mu\mathrm{A}/\mu\mathrm{m}$ and source/drain continuity error $4.3\times 10^{-16}$, recording every accepted step;
 - coarse ($555$ solved nodes), medium ($2233$ solved nodes), and fine ($8003$ solved nodes) meshes converge with medium-to-fine relative differences of $\Delta I_D / I_D = 0.0153\%$ and $\Delta \phi_{\max} / \phi_{\max} = 0.0609\%$;
-- the frozen COMSOL-versus-DEVSIM baseline comparison package (including geometry, material constants, solver tolerances, accepted continuation steps, and 1D channel spatial profiles) is exported to `comsol_devsim_baseline.json`.
+- the frozen COMSOL-versus-DEVSIM baseline comparison package (including geometry, material constants, solver tolerances, accepted continuation steps, and 1D channel spatial profiles) is exported to `output/comsol_devsim_baseline.json`.
 
 In addition, the coupled I–V and contact-resistance workflows (`--iv` and `--compare-rc`) verify that:
 
-- at $V_{DS} = 0.50\ \mathrm{V}$, the full gate transfer sweep ($V_{GS} = -0.40\ \mathrm{V} \to +1.00\ \mathrm{V}$) and output curves ($V_{GS} \in \{-0.10, 0.00, +0.20, +0.50\}\ \mathrm{V}$) converge with $I_{\mathrm{on}} = 103.8\ \mu\mathrm{A}/\mu\mathrm{m}$, $I_{\mathrm{off}} = 7.37\times 10^{-8}\ \mu\mathrm{A}/\mu\mathrm{m}$, $I_{\mathrm{on}}/I_{\mathrm{off}} = 1.41\times 10^9$, $\mathrm{SS} = 60.0\ \mathrm{mV/dec}$, and peak $g_m = 174.3\ \mu\mathrm{S}/\mu\mathrm{m}$ (`mos2_fet_idvg.png`, `mos2_fet_idvd.png`);
-- coupling $R_c = 124\ \Omega\cdot\mu\mathrm{m}$ self-consistently into the source/drain boundary conditions via DEVSIM circuit nodes (`--compare-rc --rc 124.0`, `mos2_fet_rc_comparison.png`) reduces $I_{\mathrm{on}}$ at $V_{GS,\mathrm{ext}} = 1.0\ \mathrm{V}$, $V_{DS,\mathrm{ext}} = 0.50\ \mathrm{V}$ from $103.8\ \mu\mathrm{A}/\mu\mathrm{m}$ to $99.87\ \mu\mathrm{A}/\mu\mathrm{m}$ (with internal $V_{DS,\mathrm{int}} = 0.4752\ \mathrm{V}$) and peak $g_m$ from $174.3$ to $170.5\ \mu\mathrm{S}/\mu\mathrm{m}$;
+- at $V_{DS} = 0.50\ \mathrm{V}$, the full gate transfer sweep ($V_{GS} = -0.40\ \mathrm{V} \to +1.00\ \mathrm{V}$) and output curves ($V_{GS} \in \{-0.10, 0.00, +0.20, +0.50\}\ \mathrm{V}$) converge with $I_{\mathrm{on}} = 103.8\ \mu\mathrm{A}/\mu\mathrm{m}$, $I_{\mathrm{off}} = 7.37\times 10^{-8}\ \mu\mathrm{A}/\mu\mathrm{m}$, $I_{\mathrm{on}}/I_{\mathrm{off}} = 1.41\times 10^9$, $\mathrm{SS} = 60.0\ \mathrm{mV/dec}$, and peak $g_m = 174.3\ \mu\mathrm{S}/\mu\mathrm{m}$ (`output/mos2_fet_idvg.png`, `output/mos2_fet_idvd.png`);
+- coupling $R_c = 124\ \Omega\cdot\mu\mathrm{m}$ self-consistently into the source/drain boundary conditions via DEVSIM circuit nodes (`--compare-rc --rc 124.0`, `output/mos2_fet_rc_comparison.png`) reduces $I_{\mathrm{on}}$ at $V_{GS,\mathrm{ext}} = 1.0\ \mathrm{V}$, $V_{DS,\mathrm{ext}} = 0.50\ \mathrm{V}$ from $103.8\ \mu\mathrm{A}/\mu\mathrm{m}$ to $99.87\ \mu\mathrm{A}/\mu\mathrm{m}$ (with internal $V_{DS,\mathrm{int}} = 0.4752\ \mathrm{V}$) and peak $g_m$ from $174.3$ to $170.5\ \mu\mathrm{S}/\mu\mathrm{m}$;
 - enabling Caughey–Thomas ($\beta = 2$) lateral velocity saturation (`--vsat 4.0e6`) and self-consistent $R_c = 124\ \Omega\cdot\mu\mathrm{m}$ captures short-channel current saturation ($I_{\mathrm{on}} = 4.48\ \mu\mathrm{A}/\mu\mathrm{m}$, peak $g_m = 28.1\ \mu\mathrm{S}/\mu\mathrm{m}$);
-- benchmarking the 2D DEVSIM finite-volume solution against the 1D Pao–Sah / contact-screened analytical compact model (`--compare-compact`, `mos2_fet_compact_comparison.png`) agrees within $0.134\%$ at $V_G = 0\ \mathrm{V}, V_{DS} = 1\ \mathrm{mV}$ and tracks the full 2D transfer curve across 10 orders of magnitude in $I_D$ at $V_{DS} = 0.50\ \mathrm{V}$;
-- the automated COMSOL-versus-DEVSIM comparison pipeline (`--compare-comsol`, `mos2_fet_comsol_vs_devsim.png`) ingests JSON/CSV reference profiles and verifies $L_2$ profile agreement against the imported COMSOL reference.
+- benchmarking the 2D DEVSIM finite-volume solution against the 1D Pao–Sah / contact-screened analytical compact model (`--compare-compact`, `output/mos2_fet_compact_comparison.png`) agrees within $0.134\%$ at $V_G = 0\ \mathrm{V}, V_{DS} = 1\ \mathrm{mV}$ and tracks the full 2D transfer curve across 10 orders of magnitude in $I_D$ at $V_{DS} = 0.50\ \mathrm{V}$;
+- the automated COMSOL-versus-DEVSIM comparison pipeline (`--compare-comsol`, `output/mos2_fet_comsol_vs_devsim.png`) ingests JSON/CSV reference profiles and verifies $L_2$ profile agreement against the imported COMSOL reference.
 
 ---
 
@@ -358,7 +404,7 @@ mapped over the monolayer thickness $t_{\mathrm{ch}}$ rather than a bulk 3D dopi
 
 MoS₂ devices exhibit significant source/drain contact resistance due to Schottky barriers, Fermi-level pinning, van der Waals tunneling gaps, and contact current crowding. The configured $124\ \Omega\cdot\mu\mathrm{m}$ represents a low-resistance semimetal contact benchmark (e.g., $\mathrm{Bi}$ or $\mathrm{Y\text{-}InSe}$). The code supports:
 - standalone atomistic simulation of the contact interface via ASE in `simulate_vdw_contacts.py`, which determines the equilibrium vdW gap $d_{\mathrm{vdW}}$, WKB quantum tunneling transmission $T_{\mathrm{vdW}}$, specific contact resistivity $\rho_c$, and transmission-line model (TLM) contact resistance $R_c$,
-- export of vdW contact parameters to `vdw_contact_parameters.json`,
+- export of vdW contact parameters to `output/vdw_contact_parameters.json`,
 - ingestion into DEVSIM via `--vdw-contact-file <path>`,
 - both post-processing voltage shifts and full self-consistent boundary coupling (`--self-consistent-rc` / `--compare-rc`) via DEVSIM circuit nodes (`V_source_int`, `V_drain_int`) and series resistors (`Rsrc`, `Rdrn`), as well as optional Schottky barrier offsets (`--schottky-barrier`) and finite thermionic injection velocity (`--contact-velocity`).
 
@@ -412,7 +458,7 @@ $$
 
 ## 11. Frozen COMSOL-versus-DEVSIM baseline specification
 
-The frozen comparison package exported to `comsol_devsim_baseline.json` records:
+The frozen comparison package exported to `output/comsol_devsim_baseline.json` records:
 
 1. Geometry and dimensions: 10 nm channel, 15 nm source/drain extensions, 0.7 nm MoS₂ numerical thickness, 3 nm HfO₂, 10 nm SiO₂ substrate, and planar top-gate / vertical source-drain contact coordinates.
 2. Material constants: temperature ($300\ \mathrm{K}$), permittivities ($\kappa_{\mathrm{ox}}=25$, $\kappa_{\mathrm{box}}=3.9$, $\kappa_{\mathrm{ch}}=4.2$), mobility ($6\ \mathrm{cm^2/(V\cdot s)}$, Pelagalli 2020 aligned), sheet doping ($1.05\times 10^{11}\ \mathrm{cm^{-2}}$, equivalent to $N_D = 1.5\times 10^{18}\ \mathrm{cm^{-3}}$ over $t_{\mathrm{ch}} = 0.7\ \mathrm{nm}$), effective mass ($0.5\,m_0$), $N_{2D}$, electron affinity ($5.0\ \mathrm{eV}$), SRH lifetime ($1.5\ \mathrm{ns}$), gate work function ($4.05\ \mathrm{eV}$), and S/D metal work function ($5.1\ \mathrm{eV}$).
@@ -429,8 +475,8 @@ The frozen comparison package exported to `comsol_devsim_baseline.json` records:
 The simulation includes a native, open-source pipeline to export and visualize the resulting 2D device geometry, finite-volume mesh, dielectric interfaces, and contact nodes:
 
 1. **Native DEVSIM VTK Export (`write_devices`)**:
-   - Calling `sim.export_vtk_geometry("mos2_fet_geometry")` or using the `--plot-geometry` flag invokes DEVSIM's built-in `devsim.write_devices(file="mos2_fet_geometry", type="vtk")`.
-   - DEVSIM outputs a standard VTK XML multiblock manifest (`mos2_fet_geometry.vtm`) and five individual unstructured grid files (`mos2_fet_geometry_0.vtu` through `mos2_fet_geometry_4.vtu`) corresponding to the five physical regions (`ambient`, `substrate`, `channel`, `gate_oxide`, `gate_electrode`).
+   - Calling `sim.export_vtk_geometry()` or using the `--plot-geometry` flag invokes DEVSIM's built-in `devsim.write_devices(file="output/mos2_fet_geometry", type="vtk")`.
+   - DEVSIM outputs a standard VTK XML multiblock manifest (`output/mos2_fet_geometry.vtm`) and five individual unstructured grid files (`output/mos2_fet_geometry_0.vtu` through `output/mos2_fet_geometry_4.vtu`) corresponding to the five physical regions (`ambient`, `substrate`, `channel`, `gate_oxide`, `gate_electrode`).
    - The `.vtu` files contain the exact node points, triangular finite-volume cells (`types = 5`), and point-data arrays including `AtContactNode`, `NodeVolume`, `Potential`, and `Electrons`.
 
 2. **Open-Source Standard-Library Parser**:
@@ -438,7 +484,7 @@ The simulation includes a native, open-source pipeline to export and visualize t
    - It decodes zlib-compressed base64 binary streams without requiring heavy proprietary or third-party C++ bindings.
 
 3. **Dual-Format Publication-Quality Rendering (PNG & SVG)**:
-   - `render_vtk_device_geometry()` generates both a high-resolution 300 DPI raster image (`mos2_fet_geometry.png`) and an infinite-resolution vector file (`mos2_fet_geometry.svg`).
+   - `render_vtk_device_geometry()` generates both a high-resolution 300 DPI raster image (`output/mos2_fet_geometry.png`) and an infinite-resolution vector file (`output/mos2_fet_geometry.svg`).
    - The figure presents three synchronized, publication-quality panels:
      - **Panel 1 (Full Cross-Section)**: The entire $x \in [-16, 26]\ \mathrm{nm}$, $y \in [-10, 4.7]\ \mathrm{nm}$ domain with distinct semiconductor-standard material colors, full Voronoi-dual triangular mesh wireframe, top gate electrode, and contact annotations.
      - **Panel 2 (Zoomed Channel & Stack)**: High-resolution view of the $0.7\ \mathrm{nm}$ monolayer $\mathrm{MoS_2}$ channel, $15\ \mathrm{nm}$ source/drain underlap extensions, high-$\kappa$ $\mathrm{HfO_2}$ gate dielectric, and a calibrated dimension arrow for the $L_{\mathrm{ch}} = 10\ \mathrm{nm}$ intrinsic channel.
