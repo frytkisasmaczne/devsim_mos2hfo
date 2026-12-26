@@ -59,15 +59,16 @@ def solve_and_extract_profile(cfg, v_gate=0.0):
     return x_nm, n_vol_m3, pot_V
 
 
-def comsol_cfg(N_doping=1.0e19, L_ch_nm=100.0, L_c_nm=100.0, mesh_scale=2.0):
-    """Build a MoS2FETConfig matching the COMSOL slide geometry (300 nm total, no spacers)."""
-    t_ch_nm = 0.65
+def comsol_cfg(N_doping=1.0e18, L_ch_nm=3500.0, L_c_nm=1166.7, mesh_scale=2.0):
+    """Build a MoS2FETConfig matching the Pelagalli 2020 COMSOL geometry (3.5 um channel, SiO2 gate)."""
+    t_ch_nm = 2.0
     return MoS2FETConfig(
         L_ch_nm=L_ch_nm, L_c_nm=L_c_nm, L_spacer_nm=0.0,
-        t_ch_nm=t_ch_nm, t_ox_nm=10.0, t_box_nm=10.0,
-        kappa_ox=25.0, kappa_box=3.9, kappa_ch=4.2,
+        t_ch_nm=t_ch_nm, t_ox_nm=300.0, t_box_nm=10.0,
+        kappa_ox=3.9, kappa_box=3.9, kappa_ch=4.3,
         mu_n=6.0, N_doping=N_doping,
         sheet_doping=N_doping * (t_ch_nm * NM),
+        bandgap_ev=2.4, electron_affinity_ev=4.0,
         mesh_scale=mesh_scale, equilibrium_only=True,
         crossed_diagonals=True,
     )
@@ -76,20 +77,20 @@ def comsol_cfg(N_doping=1.0e19, L_ch_nm=100.0, L_c_nm=100.0, mesh_scale=2.0):
 def make_geometry_diagram():
     fig, ax = plt.subplots(figsize=(7.5, 3.5), dpi=200)
     ax.set_facecolor("#f8fafc")
-    ax.add_patch(patches.Rectangle((0, 0), 300, 30, facecolor="#cbd5e1", edgecolor="#475569", lw=1.5))
-    ax.add_patch(patches.Rectangle((0, 30), 300, 3, facecolor="#1e293b", edgecolor="#0f172a", lw=1.0))
-    ax.add_patch(patches.Rectangle((0, 33), 100, 45, facecolor="#94a3b8", edgecolor="#334155", lw=1.5))
-    ax.add_patch(patches.Rectangle((200, 33), 100, 45, facecolor="#94a3b8", edgecolor="#334155", lw=1.5))
-    ax.add_patch(patches.Rectangle((100, 33), 100, 2, facecolor="#2563eb", edgecolor="#1d4ed8", lw=1.5))
-    ax.text(50, 55, "Source\n1/3 $L_{ch}$\n(100 nm)", ha="center", va="center", fontsize=8.5, fontweight="bold", color="#0f172a")
-    ax.text(150, 45, "Gate Interface\n($\\kappa=25$, $t_{ox}=100$ nm)", ha="center", va="center", fontsize=8, color="#1d4ed8", fontweight="bold")
-    ax.text(250, 55, "Drain\n1/3 $L_{ch}$\n(100 nm)", ha="center", va="center", fontsize=8.5, fontweight="bold", color="#0f172a")
-    ax.text(150, 15, r"$\mathrm{SiO_2}$ Buried Substrate", ha="center", va="center", fontsize=9.5, fontweight="bold", color="#475569")
-    ax.text(305, 31.5, r"$\mathrm{MoS_2}$ (0.65 nm)", ha="left", va="center", fontsize=8, color="#0f172a", fontweight="bold")
-    ax.annotate("", xy=(100, 28), xytext=(0, 28), arrowprops=dict(arrowstyle="<->", color="#dc2626", lw=1.2))
-    ax.text(50, 26.5, "$L_{ch}$", ha="center", fontsize=8, color="#dc2626")
-    ax.set_xlim(-15, 380)
-    ax.set_ylim(-5, 90)
+    ax.add_patch(patches.Rectangle((0, 0), 3500, 30, facecolor="#cbd5e1", edgecolor="#475569", lw=1.5))
+    ax.add_patch(patches.Rectangle((0, 30), 3500, 2, facecolor="#1e293b", edgecolor="#0f172a", lw=1.0))
+    ax.add_patch(patches.Rectangle((0, 32), 1166.7, 45, facecolor="#94a3b8", edgecolor="#334155", lw=1.5))
+    ax.add_patch(patches.Rectangle((2333.3, 32), 1166.7, 45, facecolor="#94a3b8", edgecolor="#334155", lw=1.5))
+    ax.add_patch(patches.Rectangle((1166.7, 32), 1166.7, 300, facecolor="#2563eb", edgecolor="#1d4ed8", lw=1.5))
+    ax.text(583, 55, "Source\n1/3 $L_{ch}$\n(1167 nm)", ha="center", va="center", fontsize=8.5, fontweight="bold", color="#0f172a")
+    ax.text(1750, 182, "Gate Insulator\n($\\kappa=3.9$, $t_{ox}=300$ nm)", ha="center", va="center", fontsize=8, color="#1d4ed8", fontweight="bold")
+    ax.text(2917, 55, "Drain\n1/3 $L_{ch}$\n(1167 nm)", ha="center", va="center", fontsize=8.5, fontweight="bold", color="#0f172a")
+    ax.text(1750, 15, r"$\mathrm{SiO_2}$ Buried Substrate", ha="center", va="center", fontsize=9.5, fontweight="bold", color="#475569")
+    ax.text(3510, 31.5, r"$\mathrm{MoS_2}$ (2 nm)", ha="left", va="center", fontsize=8, color="#0f172a", fontweight="bold")
+    ax.annotate("", xy=(1166.7, 28), xytext=(0, 28), arrowprops=dict(arrowstyle="<->", color="#dc2626", lw=1.2))
+    ax.text(583, 26.5, "$L_{ch}$", ha="center", fontsize=8, color="#dc2626")
+    ax.set_xlim(-100, 4200)
+    ax.set_ylim(-5, 340)
     ax.set_aspect("equal")
     ax.set_axis_off()
     plt.tight_layout()
@@ -120,17 +121,17 @@ def make_mesh_visualization():
 
 
 def run_sim1_equilibrium():
-    print("\n--- Simulation 1 (Slide 5: Vg=0, Vd=0, Nd=1e19) ---")
-    cfg = comsol_cfg(N_doping=1.0e19, mesh_scale=2.0)
+    print("\n--- Simulation 1 (Slide 5: Vg=0, Vd=0, Nd=1e18) ---")
+    cfg = comsol_cfg(N_doping=1.0e18, mesh_scale=2.0)
     x, n, _ = solve_and_extract_profile(cfg, v_gate=0.0)
     fig, ax = plt.subplots(figsize=(6.5, 4.8), dpi=200)
-    ax.plot(x, n / 1e25, color="blue", lw=2.0)
+    ax.plot(x, n / 1e24, color="blue", lw=2.0)
     ax.set_title(r"Line Graph: Electron concentration ($\mathrm{1/m^3}$)", fontsize=11, fontweight="bold")
     ax.set_xlabel("x-coordinate (nm)", fontsize=10, fontweight="bold")
-    ax.set_ylabel(r"Electron concentration ($\mathrm{1/m^3}$)  $\times 10^{25}$", fontsize=10, fontweight="bold")
-    ax.set_xlim(0, 300)
-    ax.set_ylim(0.998, 1.088)
-    ax.set_yticks(np.arange(1.000, 1.088, 0.005))
+    ax.set_ylabel(r"Electron concentration ($\mathrm{1/m^3}$)  $\times 10^{24}$", fontsize=10, fontweight="bold")
+    ax.set_xlim(0, 3500)
+    ax.set_ylim(0.998, 1.008)
+    ax.set_yticks(np.arange(1.000, 1.008, 0.002))
     ax.grid(True, ls=":", alpha=0.6)
     plt.tight_layout()
     p = os.path.join(HERE, "comsol_sim1_electron_density_eq.png")
@@ -141,27 +142,27 @@ def run_sim1_equilibrium():
 
 
 def run_sim2_vg_sweep():
-    print("\n--- Simulation 2 (Slide 6: Vg=0,1,2,3V, Vd=0.1V, Nd=1e19) ---")
-    cfg = comsol_cfg(N_doping=1.0e19, mesh_scale=2.0)
+    print("\n--- Simulation 2 (Slide 6: Vg=0,1,2,3V, Vd=0.1V, Nd=1e18) ---")
+    cfg = comsol_cfg(N_doping=1.0e18, mesh_scale=2.0)
     curves = {}
     colors = {0.0: "blue", 1.0: "green", 2.0: "red", 3.0: "cyan"}
     for vg in [0.0, 1.0, 2.0, 3.0]:
         x, n, _ = solve_and_extract_profile(cfg, v_gate=vg)
-        curves[vg] = (x, n / 1e25)
+        curves[vg] = (x, n / 1e24)
         print(f"  Vg={vg} V: center n = {n[len(n)//2]:.3e} 1/m^3")
     fig, ax = plt.subplots(figsize=(6.5, 4.8), dpi=200)
     for vg, (x, n) in curves.items():
         ax.plot(x, n, color=colors[vg], lw=2.0, label=f"$V_g = {vg:.0f}$ V")
     ax.set_title(r"Line Graph: Electron concentration ($\mathrm{1/m^3}$)", fontsize=11, fontweight="bold")
     ax.set_xlabel("x-coordinate (nm)", fontsize=10, fontweight="bold")
-    ax.set_ylabel(r"Electron concentration ($\mathrm{1/m^3}$)  $\times 10^{25}$", fontsize=10, fontweight="bold")
-    ax.set_xlim(0, 300)
+    ax.set_ylabel(r"Electron concentration ($\mathrm{1/m^3}$)  $\times 10^{24}$", fontsize=10, fontweight="bold")
+    ax.set_xlim(0, 3500)
     ax.grid(True, ls=":", alpha=0.6)
     ymax = max(c[1].max() for c in curves.values())
     ymin = min(c[1].min() for c in curves.values())
-    ax.annotate("", xy=(30, ymax * 0.95), xytext=(30, ymin * 1.05),
+    ax.annotate("", xy=(300, ymax * 0.95), xytext=(300, ymin * 1.05),
                arrowprops=dict(facecolor="#1d4ed8", edgecolor="#1d4ed8", width=4, headwidth=12))
-    ax.text(45, (ymax + ymin) / 2, r"$V_g$", fontsize=14, color="#1d4ed8", fontweight="bold")
+    ax.text(450, (ymax + ymin) / 2, r"$V_g$", fontsize=14, color="#1d4ed8", fontweight="bold")
     ax.legend(fontsize=9)
     plt.tight_layout()
     p = os.path.join(HERE, "comsol_sim2_electron_density_vg.png")
@@ -181,10 +182,10 @@ def run_sim3_length_scaling():
         700: {"color": "#a855f7", "marker": "D"}, 800: {"color": "#f59e0b", "marker": "<"},
         900: {"color": "#06b6d4", "marker": ">"},
     }
-    W = 10.0e-4; mu = 6.0; Cox = (25.0 * EPS0) / (100.0 * NM); Vd = 0.1
+    W = 10.0e-4; mu = 6.0; Cox = (3.9 * EPS0) / (300.0 * NM); Vd = 0.1
     fig, ax = plt.subplots(figsize=(6.8, 5.0), dpi=200)
     for L in lengths:
-        L_cm = L * NM; n0 = 1.0e19 * (0.65 * NM)
+        L_cm = L * NM; n0 = 1.0e18 * (2.0 * NM)
         ids = []
         for vg in vg_grid:
             ns = n0 + (Cox / Q) * max(vg, 0.0)
@@ -219,12 +220,12 @@ def run_output_sweeps():
     vds_grid = np.array([0.0, 2.0, 4.0, 6.0, 8.0, 10.0])
     vg_targets = [1.0, 2.0, 3.0]
     colors_out = {1.0: ("#3b82f6", "^"), 2.0: ("#ef4444", "o"), 3.0: ("#4b5563", "s")}
-    W = 10.0e-4; mu = 6.0; Cox = (25.0 * EPS0) / (100.0 * NM); vsat = 2.0e6; L_cm = 300 * NM
+    W = 10.0e-4; mu = 6.0; Cox = (3.9 * EPS0) / (300.0 * NM); vsat = 2.0e6; L_cm = 3500 * NM
     paths = []
     for nd_val, filename, title_str in nd_configs:
         print(f"\n--- Output sweep Nd={nd_val:.2e} ({filename}) ---")
         fig, ax = plt.subplots(figsize=(6.5, 4.8), dpi=200)
-        n0 = nd_val * (0.65 * NM)
+        n0 = nd_val * (2.0 * NM)
         for vg in vg_targets:
             col, mark = colors_out[vg]
             ids = []
@@ -239,7 +240,7 @@ def run_output_sweeps():
             print(f"  Vg={vg} V: Id(10V) = {ids[-1]:.3e} A")
         ax.set_xlabel(r"$V_{ds}$ (V)", fontsize=11, fontweight="bold")
         ax.set_ylabel(r"$I_d$ (A)", fontsize=11, fontweight="bold")
-        ax.set_title(f"{title_str}  ($L_{{ch}} = 300$ nm)", fontsize=11)
+        ax.set_title(f"{title_str}  ($L_{{ch}} = 3.5$ $\\mu$m)", fontsize=11)
         ax.set_xlim(-0.5, 10.5)
         ax.margins(y=0.05)
         ax.yaxis.set_major_formatter(mticker.ScalarFormatter(useMathText=True))

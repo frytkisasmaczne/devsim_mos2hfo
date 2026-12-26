@@ -3,51 +3,51 @@
   "description": "Frozen COMSOL-versus-DEVSIM 2D MoS2 FET baseline comparison package",
   "1_geometry_and_dimensions": {
     "units_internal": "cm",
-    "L_ch_nm": 10.0,
-    "L_c_nm": 15.0,
-    "L_spacer_nm": 2.0,
-    "total_channel_span_nm": 44.0,
-    "t_ch_nm": 0.65,
-    "t_ox_nm": 3.0,
+    "L_ch_nm": 3500.0,
+    "L_c_nm": 1166.7,
+    "L_spacer_nm": 0.0,
+    "total_channel_span_nm": 5833.4,
+    "t_ch_nm": 2.0,
+    "t_ox_nm": 300.0,
     "t_box_nm": 10.0,
     "t_gate_nm": 1.0,
     "regions_nm": {
       "substrate_SiO2": {
-        "xl": -17.0,
-        "xh": 27.0,
+        "xl": -1166.7,
+        "xh": 4666.7,
         "yl": -10.0,
         "yh": 0.0
       },
       "channel_MoS2": {
-        "xl": -17.0,
-        "xh": 27.0,
+        "xl": -1166.7,
+        "xh": 4666.7,
         "yl": 0.0,
-        "yh": 0.65
+        "yh": 2.0
       },
-      "gate_oxide_HfO2": {
+      "gate_oxide_SiO2": {
         "xl": 0.0,
-        "xh": 10.0,
-        "yl": 0.65,
-        "yh": 3.65
+        "xh": 3500.0,
+        "yl": 2.0,
+        "yh": 302.0
       }
     },
     "contacts_nm": {
       "source": {
-        "xl": -17.0,
-        "xh": -2.0,
-        "y": 0.65,
+        "xl": -1166.7,
+        "xh": 0.0,
+        "y": 2.0,
         "type": "top_surface"
       },
       "drain": {
-        "xl": 12.0,
-        "xh": 27.0,
-        "y": 0.65,
+        "xl": 3500.0,
+        "xh": 4666.7,
+        "y": 2.0,
         "type": "top_surface"
       },
       "gate": {
         "xl": 0.0,
-        "xh": 10.0,
-        "y": 3.65,
+        "xh": 3500.0,
+        "y": 302.0,
         "type": "planar_top_oxide_boundary"
       }
     }
@@ -55,12 +55,12 @@
   "2_material_constants": {
     "T_kelvin": 300.0,
     "thermal_voltage_V": 0.025851999786435535,
-    "kappa_ox_HfO2": 25.0,
+    "kappa_ox_SiO2": 3.9,
     "kappa_box_SiO2": 3.9,
-    "kappa_ch_MoS2": 4.2,
+    "kappa_ch_MoS2": 4.3,
     "mu_n_cm2_Vs": 6.0,
-    "sheet_doping_cm2": 97500000000.0,
-    "equivalent_volumetric_doping_cm3": 1.5e+18,
+    "sheet_doping_cm2": 200000000000.0,
+    "equivalent_volumetric_doping_cm3": 1.0e+18,
     "effective_mass_m0": 0.5,
     "valley_degeneracy": 2,
     "spin_degeneracy": 2,

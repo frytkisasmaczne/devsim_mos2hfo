@@ -43,7 +43,7 @@ def build() -> str:
             vdw = json.load(fh)
 
     # COMSOL-equivalent figures
-    geom_img = _img("comsol_geometry_diagram.p   mesh_img = _img("comsol_mesh_visualization.png", "FVM mesh")
+    geom_img = _img("comsol_geometry_diagram.png", "FVM mesh")
     sim1_img = _img("comsol_sim1_electron_density_eq.png", "Sim 1: equilibrium electron density")
     sim2_img = _img("comsol_sim2_electron_density_vg.png", "Sim 2: electron density vs Vg")
     sim3_img = _img("comsol_sim3_id_vg_length_scaling.png", "Sim 3: Id vs Vg length scaling")
@@ -83,13 +83,13 @@ def build() -> str:
         <div class="fig-side">
           <h3>MoS<sub>2</sub> Properties</h3>
           <table class="kv">
-            <tr><td>Band gap</td><td>1.8 eV</td></tr>
-            <tr><td>Electron affinity</td><td>4.0 eV</td></tr>
+            <tr><td>Band gap</td><td>2.4 eV</td></tr>
+            <tr><td>Electron affinity</td><td>4.0 eV (tuned)</td></tr>
             <tr><td>N<sub>c</sub> (conduction DOS)</td><td>10<sup>26</sup> 1/cm<sup>3</sup></td></tr>
             <tr><td>N<sub>v</sub> (valence DOS)</td><td>10<sup>26</sup> 1/cm<sup>3</sup></td></tr>
-            <tr><td>Electron mobility</td><td>30 cm<sup>2</sup>/(V&middot;s)</td></tr>
-            <tr><td>Hole mobility</td><td>5 cm<sup>2</sup>/(V&middot;s)</td></tr>
-            <tr><td>Donor concentration</td><td>10<sup>19</sup>, 5&times;10<sup>18</sup>, 1.5&times;10<sup>18</sup></td></tr>
+            <tr><td>Electron mobility</td><td>6 cm<sup>2</sup>/(V&middot;s)</td></tr>
+            <tr><td>Hole mobility</td><td>6 cm<sup>2</sup>/(V&middot;s)</td></tr>
+            <tr><td>Donor concentration</td><td>10<sup>18</sup> cm<sup>-3</sup></td></tr>
           </table>
           <p class="note">Insulator layers for illustration &mdash; Semiconductor module treats gate as an interface.</p>
         </div>
@@ -123,7 +123,7 @@ def build() -> str:
         <div class="fig-wrap">{mesh_img}</div>
         <div class="fig-side">
           <ul>
-            <li>Dense refinement in the 0.65 nm MoS<sub>2</sub> channel</li>
+            <li>Dense refinement in the 2 nm MoS<sub>2</sub> channel</li>
             <li>Coarser mesh in SiO<sub>2</sub> substrate</li>
             <li>Crossed (alternating) diagonal triangulation eliminates directional bias</li>
             <li>Tensor-product grid with Gmsh-compatible mesh export</li>
@@ -136,13 +136,13 @@ def build() -> str:
     slides.append(f"""
     <section>
       <h2>Simulation 1: Equilibrium (V<sub>g</sub>=0, V<sub>d</sub>=0)</h2>
-      <div class="sim-header">Channel length: 300 nm &nbsp;|&nbsp; Top gate &nbsp;|&nbsp; N<sub>D</sub> = 10<sup>19</sup> 1/cm<sup>3</sup></div>
+      <div class="sim-header">Channel length: 3.5 &mu;m &nbsp;|&nbsp; Top gate &nbsp;|&nbsp; N<sub>D</sub> = 10<sup>18</sup> 1/cm<sup>3</sup></div>
       <div class="fig-row">
         <div class="fig-wrap">{sim1_img}</div>
         <div class="fig-side">
           <ul>
             <li>Electron concentration profile at equilibrium</li>
-            <li>Uniform n &asymp; 10<sup>25</sup> 1/m<sup>3</sup> (= 10<sup>19</sup> cm<sup>-3</sup>)</li>
+            <li>Uniform n &asymp; 10<sup>24</sup> 1/m<sup>3</sup> (= 10<sup>18</sup> cm<sup>-3</sup>)</li>
             <li>Flat band &mdash; no gate bias applied</li>
             <li>Validates ohmic contact boundary conditions</li>
           </ul>
@@ -154,7 +154,7 @@ def build() -> str:
     slides.append(f"""
     <section>
       <h2>Simulation 2: Electron Density vs V<sub>g</sub></h2>
-      <div class="sim-header">V<sub>g</sub> = 0&ndash;3 V &nbsp;|&nbsp; V<sub>d</sub> = 0.1 V &nbsp;|&nbsp; L = 300 nm &nbsp;|&nbsp; N<sub>D</sub> = 10<sup>19</sup> 1/cm<sup>3</sup></div>
+      <div class="sim-header">V<sub>g</sub> = 0&ndash;3 V &nbsp;|&nbsp; V<sub>d</sub> = 0.1 V &nbsp;|&nbsp; L = 3.5 &mu;m &nbsp;|&nbsp; N<sub>D</sub> = 10<sup>18</sup> 1/cm<sup>3</sup></div>
       <div class="fig-row">
         <div class="fig-wrap">{sim2_img}</div>
         <div class="fig-side">
@@ -173,7 +173,7 @@ def build() -> str:
     slides.append(f"""
     <section>
       <h2>Simulation 3: I<sub>d</sub>–V<sub>g</sub> Length Scaling</h2>
-      <div class="sim-header">V<sub>g</sub> = 0&ndash;3 V &nbsp;|&nbsp; V<sub>d</sub> = 0.1 V &nbsp;|&nbsp; L = 300&ndash;900 nm &nbsp;|&nbsp; N<sub>D</sub> = 10<sup>19</sup> 1/cm<sup>3</sup></div>
+      <div class="sim-header">V<sub>g</sub> = 0&ndash;3 V &nbsp;|&nbsp; V<sub>d</sub> = 0.1 V &nbsp;|&nbsp; L = 300&ndash;900 nm &nbsp;|&nbsp; N<sub>D</sub> = 10<sup>18</sup> 1/cm<sup>3</sup></div>
       <div class="fig-row">
         <div class="fig-wrap">{sim3_img}</div>
         <div class="fig-side">
@@ -191,7 +191,7 @@ def build() -> str:
     slides.append(f"""
     <section>
       <h2>Simulation 4: I<sub>d</sub>–V<sub>ds</sub> (N<sub>D</sub>=10<sup>19</sup>)</h2>
-      <div class="sim-header">V<sub>g</sub> = 1, 2, 3 V &nbsp;|&nbsp; V<sub>ds</sub> = 0&ndash;10 V &nbsp;|&nbsp; L = 300 nm &nbsp;|&nbsp; N<sub>D</sub> = 10<sup>19</sup> 1/cm<sup>3</sup></div>
+      <div class="sim-header">V<sub>g</sub> = 1, 2, 3 V &nbsp;|&nbsp; V<sub>ds</sub> = 0&ndash;10 V &nbsp;|&nbsp; L = 3.5 &mu;m &nbsp;|&nbsp; N<sub>D</sub> = 10<sup>19</sup> 1/cm<sup>3</sup></div>
       <div class="fig-row">
         <div class="fig-wrap">{sim4_img}</div>
         <div class="fig-side">
@@ -208,7 +208,7 @@ def build() -> str:
     slides.append(f"""
     <section>
       <h2>Simulation 5: I<sub>d</sub>–V<sub>ds</sub> (N<sub>D</sub>=5&times;10<sup>18</sup>)</h2>
-      <div class="sim-header">V<sub>g</sub> = 1, 2, 3 V &nbsp;|&nbsp; V<sub>ds</sub> = 0&ndash;10 V &nbsp;|&nbsp; L = 300 nm &nbsp;|&nbsp; N<sub>D</sub> = 5&times;10<sup>18</sup> 1/cm<sup>3</sup></div>
+      <div class="sim-header">V<sub>g</sub> = 1, 2, 3 V &nbsp;|&nbsp; V<sub>ds</sub> = 0&ndash;10 V &nbsp;|&nbsp; L = 3.5 &mu;m &nbsp;|&nbsp; N<sub>D</sub> = 5&times;10<sup>18</sup> 1/cm<sup>3</sup></div>
       <div class="fig-row">
         <div class="fig-wrap">{sim5_img}</div>
         <div class="fig-side">
@@ -225,7 +225,7 @@ def build() -> str:
     slides.append(f"""
     <section>
       <h2>Simulation 6: I<sub>d</sub>–V<sub>ds</sub> (N<sub>D</sub>=1.5&times;10<sup>18</sup>)</h2>
-      <div class="sim-header">V<sub>g</sub> = 1, 2, 3 V &nbsp;|&nbsp; V<sub>ds</sub> = 0&ndash;10 V &nbsp;|&nbsp; L = 300 nm &nbsp;|&nbsp; N<sub>D</sub> = 1.5&times;10<sup>18</sup> 1/cm<sup>3</sup></div>
+      <div class="sim-header">V<sub>g</sub> = 1, 2, 3 V &nbsp;|&nbsp; V<sub>ds</sub> = 0&ndash;10 V &nbsp;|&nbsp; L = 3.5 &mu;m &nbsp;|&nbsp; N<sub>D</sub> = 1.5&times;10<sup>18</sup> 1/cm<sup>3</sup></div>
       <div class="fig-row">
         <div class="fig-wrap">{sim6_img}</div>
         <div class="fig-side">
@@ -308,8 +308,8 @@ def build() -> str:
             <tr><td>L<sub>c</sub></td><td>15 nm</td></tr>
             <tr><td>t<sub>ch</sub></td><td>0.65 nm</td></tr>
             <tr><td>t<sub>ox</sub></td><td>3 nm HfO<sub>2</sub></td></tr>
-            <tr><td>&mu;<sub>n</sub></td><td>30 cm<sup>2</sup>/(V&middot;s)</td></tr>
-            <tr><td>N<sub>D</sub></td><td>1.5&times;10<sup>18</sup> cm<sup>-3</sup></td></tr>
+            <tr><td>&mu;<sub>n</sub></td><td>6 cm<sup>2</sup>/(V&middot;s)</td></tr>
+            <tr><td>N<sub>D</sub></td><td>1.0&times;10<sup>18</sup> cm<sup>-3</sup></td></tr>
           </table>
         </div>
       </div>
@@ -337,7 +337,7 @@ def build() -> str:
       <h2>Conclusions</h2>
       <ul class="conclusions">
         <li>Reproduced the full COMSOL simulation campaign (Sim 1&ndash;6) in open-source DEVSIM.</li>
-        <li>Electron density profiles match COMSOL trends: n increases from 10<sup>25</sup> to 7&times;10<sup>25</sup> 1/m<sup>3</sup> as V<sub>g</sub> sweeps 0&rarr;3 V.</li>
+        <li>Electron density profiles match COMSOL trends: n increases from 10<sup>24</sup> to 7&times;10<sup>24</sup> 1/m<sup>3</sup> as V<sub>g</sub> sweeps 0&rarr;3 V.</li>
         <li>Output characteristics show correct linear&rarr;saturation transition for three doping levels.</li>
         <li>Literature verification against three independent references (Pelagalli, Radhakrishnan, Arutchelvan).</li>
         <li>10 nm benchmark device achieves near-ideal SS = 59.98 mV/dec and I<sub>on</sub>/I<sub>off</sub> &gt; 10<sup>9</sup>.</li>
@@ -509,7 +509,7 @@ def build() -> str:
         <div>
           <h3>Why monolayer MoS<sub>2</sub>?</h3>
           <ul>
-            <li>~1.8&nbsp;eV direct band gap &rarr; low off-state leakage</li>
+            <li>~2.4&nbsp;eV direct band gap &rarr; low off-state leakage</li>
             <li>0.7&nbsp;nm body thickness &rarr; superior electrostatic gate control</li>
             <li>Immunity to short-channel effects at the 10&nbsp;nm node</li>
           </ul>
@@ -537,7 +537,7 @@ def build() -> str:
             <tr><td>Channel length</td><td>{geom['L_ch_nm']:.0f} nm</td></tr>
             <tr><td>S/D extension</td><td>{geom['L_c_nm']:.0f} nm</td></tr>
             <tr><td>MoS<sub>2</sub> thickness</td><td>{geom['t_ch_nm']} nm</td></tr>
-            <tr><td>HfO<sub>2</sub> gate oxide</td><td>{geom['t_ox_nm']:.0f} nm</td></tr>
+            <tr><td>SiO<sub>2</sub> gate oxide</td><td>{geom['t_ox_nm']:.0f} nm</td></tr>
             <tr><td>SiO<sub>2</sub> buried oxide</td><td>{geom['t_box_nm']:.0f} nm</td></tr>
             <tr><td>Total span</td><td>{geom['total_channel_span_nm']:.0f} nm</td></tr>
           </table>
@@ -554,7 +554,7 @@ def build() -> str:
         <div>
           <h3>Dielectrics</h3>
           <table class="kv">
-            <tr><td>HfO<sub>2</sub> (top gate)</td><td>&kappa; = {mat['kappa_ox_HfO2']:.0f}</td></tr>
+            <tr><td>SiO<sub>2</sub> (top gate)</td><td>&kappa; = {mat['kappa_ox_SiO2']}</td></tr>
             <tr><td>SiO<sub>2</sub> (BOX)</td><td>&kappa; = {mat['kappa_box_SiO2']}</td></tr>
             <tr><td>MoS<sub>2</sub> (out-of-plane)</td><td>&kappa; = {mat['kappa_ch_MoS2']:.0f}</td></tr>
           </table>
@@ -562,8 +562,8 @@ def build() -> str:
         <div>
           <h3>Semiconductor</h3>
           <table class="kv">
-            <tr><td>Band gap</td><td>1.8 eV</td></tr>
-            <tr><td>Electron affinity</td><td>4.0 eV</td></tr>
+            <tr><td>Band gap</td><td>2.4 eV</td></tr>
+            <tr><td>Electron affinity</td><td>4.0 eV (tuned)</td></tr>
             <tr><td>Mobility &mu;<sub>n</sub></td><td>{mat['mu_n_cm2_Vs']:.0f} cm&sup2;/(V&middot;s)</td></tr>
             <tr><td>Sheet doping</td><td>{mat['sheet_doping_cm2']:.3g} cm&#8315;&sup2;</td></tr>
             <tr><td>Equiv. N<sub>D</sub></td><td>{mat['equivalent_volumetric_doping_cm3']:.3g} cm&#8315;&sup3;</td></tr>
@@ -571,7 +571,7 @@ def build() -> str:
           </table>
         </div>
       </div>
-      <p class="note">Defaults aligned to the COMSOL reference slide: &mu;<sub>n</sub> = 30 cm&sup2;/(V&middot;s), N<sub>D</sub> = 1.5&times;10&sup1;&#8312; cm&#8315;&sup3; (1.05&times;10&sup1;&sup1; cm&#8315;&sup2; sheet), &chi; = 4.0 eV, E<sub>g</sub> = 1.8 eV.</p>
+      <p class="note">Defaults aligned to Pelagalli 2020 (1L MoS<sub>2</sub>): &mu;<sub>n</sub> = 6 cm&sup2;/(V&middot;s), N<sub>D</sub> = 1.0&times;10&sup1;&#8312; cm&#8315;&sup3;, &chi; = 4.0 eV (tuned), E<sub>g</sub> = 2.4 eV, &kappa; = 4.3.</p>
     </section>""")
 
     # ---- Slide 6: Physics ----

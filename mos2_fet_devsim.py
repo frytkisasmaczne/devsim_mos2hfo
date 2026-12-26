@@ -30,27 +30,27 @@ import numpy as np
 @dataclass
 class MoS2FETConfig:
     # --- Device Geometry (nanometers) ---
-    L_ch_nm: float = 10.0      # Channel length (sub-10 nm benchmark)
-    L_c_nm: float = 15.0       # Source/Drain contact length
-    L_spacer_nm: float = 2.0   # Spacer length between gate edge and S/D contact
-    t_ch_nm: float = 0.65      # Monolayer MoS2 thickness (~0.65 nm)
-    t_ox_nm: float = 3.0       # Top gate dielectric (HfO2) thickness
-    t_box_nm: float = 10.0     # Buried oxide (SiO2) substrate thickness
+    L_ch_nm: float = 3500.0   # Channel length [Pelagalli 2020: 3.5 um]
+    L_c_nm: float = 1166.7    # Source/Drain contact length (~1/3 L_ch) [Pelagalli 2020]
+    L_spacer_nm: float = 0.0  # No spacers in the COMSOL reference geometry
+    t_ch_nm: float = 2.0      # MoS2 thickness in COMSOL geometry [Pelagalli 2020: 2 nm]
+    t_ox_nm: float = 300.0    # Gate dielectric (SiO2) thickness [Pelagalli 2020: 300 nm]
+    t_box_nm: float = 10.0    # Buried oxide (SiO2) substrate thickness
 
     # --- Dielectric Constants (Relative Permittivity) ---
-    kappa_ox: float = 25.0     # High-k top oxide (HfO2) [Pelagalli 2020]
-    kappa_box: float = 3.9     # Buried substrate (SiO2)
-    kappa_ch: float = 4.2      # Relative permittivity of MoS2 [Pelagalli 2020]
+    kappa_ox: float = 3.9     # Gate insulator (SiO2) [Pelagalli 2020]
+    kappa_box: float = 3.9    # Buried substrate (SiO2)
+    kappa_ch: float = 4.3     # Relative permittivity of 1L MoS2 [Pelagalli 2020: DFT/MD]
 
     # --- Semiconductor & Transport Properties ---
     mu_n: float = 6.0          # Low-field mobility 1L MoS2 (cm^2 / V*s) [Pelagalli 2020]
-    N_doping: float = 1.5e18   # Contact / channel doping (cm^-3) [Pelagalli 2020]
-    sheet_doping: float = 9.75e10  # Monolayer donor density (cm^-2) = N_doping * t_ch [1.5e18 * 0.65nm]
+    N_doping: float = 1.0e18   # Channel doping (cm^-3) [Pelagalli 2020: Nd = 1e18]
+    sheet_doping: float = 2.0e11  # Monolayer donor density (cm^-2) = N_doping * t_ch [1e18 * 2nm]
     effective_mass: float = 0.5  # Electron & hole effective mass (m0) [Pelagalli 2020]
     valley_degeneracy: int = 2
     spin_degeneracy: int = 2
-    bandgap_ev: float = 1.8    # [Pelagalli 2020: Eg = 1.8 eV]
-    electron_affinity_ev: float = 5.0  # [Pelagalli 2020: chi = 5.0 eV]
+    bandgap_ev: float = 2.4    # [Pelagalli 2020: DFT 1L MoS2 Eg = 2.4 eV]
+    electron_affinity_ev: float = 4.0  # [Pelagalli 2020: tuned to fit experimental data]
     n_intrinsic: float = 1.0e8 # Intrinsic carrier density (cm^-3)
     T_kelvin: float = 300.0    # Temperature (K)
     tau_srh_s: float = 1.5e-9  # SRH lifetime [Pelagalli 2020: 1.5 ns]
@@ -67,10 +67,10 @@ class MoS2FETConfig:
     vdw_contact_file: str = "" # Path to JSON file exported by simulate_vdw_contacts.py
 
     # --- Bias Sweep Setup ---
-    vds_supply: float = 0.50   # Drain supply voltage (V)
-    vgs_min: float = -0.40     # Gate sweep start (V)
-    vgs_max: float = 1.00      # Gate sweep stop (V)
-    vgs_step: float = 0.05     # Gate sweep step (V)
+    vds_supply: float = 10.0   # Drain supply voltage (V) [Pelagalli 2020: Vds up to 10 V]
+    vgs_min: float = -20.0     # Gate sweep start (V) [Pelagalli 2020: Vg range -20 to 20]
+    vgs_max: float = 20.0      # Gate sweep stop (V)
+    vgs_step: float = 1.0      # Gate sweep step (V)
     mesh_scale: float = 1.0    # Mesh spacing multiplier (2.0=coarse, 1.0=medium, 0.5=fine)
     crossed_diagonals: bool = True  # Use crossed (alternating) diagonal triangulation to eliminate directional bias
     equilibrium_only: bool = True
