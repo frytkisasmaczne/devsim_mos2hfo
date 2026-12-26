@@ -13,7 +13,7 @@ import base64
 import json
 import os
 
-from mos2_fet_devsim import OUTPUT_DIR, ASSETS_DIR
+from mos2_fet.mos2_fet_devsim import OUTPUT_DIR, ASSETS_DIR
 
 
 def _b64(path: str) -> str:

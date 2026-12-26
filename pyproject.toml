@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mos2-fet-devsim"
+version = "0.1.0"
+description = "MoS₂ FET DEVSIM simulation: 2D Poisson + drift-diffusion solver with ASE vdW contacts"
+requires-python = ">=3.13"
+dependencies = [
+    "ase>=3.29",
+    "devsim>=2.11",
+    "gmsh>=4.15",
+    "matplotlib>=3.10",
+    "numpy>=2.0",
+    "scipy>=1.14",
+]
+
+[project.scripts]
+mos2-fet = "mos2_fet.mos2_fet_devsim:main"
+mos2-fet-vdw = "mos2_fet.simulate_vdw_contacts:main"
+mos2-fet-figures = "mos2_fet.generate_comsol_equivalent_figures:main"
+mos2-fet-presentation = "mos2_fet.build_presentation:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

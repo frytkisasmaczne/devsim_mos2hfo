@@ -24,7 +24,7 @@ from matplotlib.patches import Patch
 import numpy as np
 
 # Project paths for generated outputs and reference assets
-PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUTPUT_DIR = os.path.join(PROJECT_ROOT, "output")
 ASSETS_DIR = os.path.join(PROJECT_ROOT, "assets")
 os.makedirs(OUTPUT_DIR, exist_ok=True)
@@ -3064,7 +3064,7 @@ def load_vdw_contact_parameters(json_path: str, cfg: MoS2FETConfig) -> dict:
 # ==============================================================================
 # 3. EXECUTION
 # ==============================================================================
-if __name__ == "__main__":
+def main():
     parser = argparse.ArgumentParser(
         description="MoS2 2D-FET DEVSIM baseline validation and I-V sweep runner"
     )
@@ -3284,3 +3284,7 @@ if __name__ == "__main__":
             png_path=args.geometry_png,
             svg_path=args.geometry_svg,
         )
+
+
+if __name__ == "__main__":
+    main()

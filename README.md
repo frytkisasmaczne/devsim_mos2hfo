@@ -9,26 +9,29 @@ This document explains the model, its present validation status, and the protoco
 git clone git@github.com:frytkisasmaczne/devsim_mos2hfo.git
 cd devsim_mos2hfo
 
-# 2. Create a virtual environment (Python 3.14+ required)
-python3.14 -m venv .venv
+# 2. Create a virtual environment (Python 3.13+ required)
+python3.13 -m venv .venv
 source .venv/bin/activate
 
-# 3. Install dependencies
-pip install -r requirements.txt
+# 3. Install the package and all dependencies (editable mode)
+pip install -e .
 
 # 4. Run the baseline validation suite
-python mos2_fet_devsim.py
+mos2-fet
 ```
 
 ## Project layout
 
 ```
 .
-├── mos2_fet_devsim.py              # Main DEVSIM simulation engine + CLI
-├── simulate_vdw_contacts.py         # ASE atomistic vdW contact resistance simulation
-├── generate_comsol_equivalent_figures.py  # COMSOL-equivalent figure generation suite
-├── build_presentation.py            # Self-contained HTML slide deck builder
-├── requirements.txt                 # Pinned Python dependencies
+├── pyproject.toml                   # Package metadata, dependencies, entry points
+├── requirements.txt                 # Pinned dependencies (alternative to pip install -e .)
+├── src/mos2_fet/                    # Python package
+│   ├── __init__.py
+│   ├── mos2_fet_devsim.py            # Main DEVSIM simulation engine + CLI
+│   ├── simulate_vdw_contacts.py      # ASE atomistic vdW contact resistance simulation
+│   ├── generate_comsol_equivalent_figures.py  # COMSOL-equivalent figure generation suite
+│   └── build_presentation.py         # Self-contained HTML slide deck builder
 ├── tests/                           # Standalone DEVSIM test scripts
 │   ├── test_sim2.py
 │   └── test_comsol_mesh.py
@@ -45,46 +48,55 @@ python mos2_fet_devsim.py
 
 ## How to run
 
-From the project root (with the venv activated):
+After `pip install -e .`, four console commands are available:
+
+| Command | Script |
+|---|---|
+| `mos2-fet` | Main DEVSIM simulation engine |
+| `mos2-fet-vdw` | ASE vdW contact resistance simulation |
+| `mos2-fet-figures` | COMSOL-equivalent figure generation |
+| `mos2-fet-presentation` | HTML slide deck builder |
+
+You can also run any script directly with `python -m mos2_fet.<module>`.
 
 ```bash
 # Run the baseline validation suite and export output/comsol_devsim_baseline.json
-python mos2_fet_devsim.py
+mos2-fet
 
 # Run coupled I_D-V_GS transfer and I_D-V_DS output curves (ideal contacts, Rc = 0)
-python mos2_fet_devsim.py --iv
+mos2-fet --iv
 
 # Compare ideal contacts (Rc=0), post-processed Rc, and self-consistent circuit Rc (124 Ohm*um)
-python mos2_fet_devsim.py --compare-rc --rc 124.0
+mos2-fet --compare-rc --rc 124.0
 
 # Benchmark 2D DEVSIM FVM against the 1D Pao-Sah / contact-screened analytical compact model
-python mos2_fet_devsim.py --compare-compact
+mos2-fet --compare-compact
 
 # Compare frozen DEVSIM baseline against a COMSOL JSON/CSV export
-python mos2_fet_devsim.py --compare-comsol comsol_reference.json
+mos2-fet --compare-comsol comsol_reference.json
 
 # Run coupled I-V sweeps with 2D Fermi-Dirac quantum capacitance, vertical/lateral mobility degradation, and Schottky/thermionic contacts
-python mos2_fet_devsim.py --iv --fermi2d --theta-mob 0.25 --vsat 4.0e6 --self-consistent-rc --rc 124.0 --schottky-barrier 0.02 --contact-velocity 1.0e7
+mos2-fet --iv --fermi2d --theta-mob 0.25 --vsat 4.0e6 --self-consistent-rc --rc 124.0 --schottky-barrier 0.02 --contact-velocity 1.0e7
 
 # Run atomistic ASE van der Waals gap simulation across contact metals and export JSON parameters
-python simulate_vdw_contacts.py --metal Bi --print-all-metals
+mos2-fet-vdw --metal Bi --print-all-metals
 
 # Run DEVSIM sweeps directly ingesting the ASE-computed vdW contact parameters
-python mos2_fet_devsim.py --iv --vdw-contact-file assets/vdw_contact_parameters.json
+mos2-fet --iv --vdw-contact-file assets/vdw_contact_parameters.json
 
 # Export device to VTK intermediate (.vtm/.vtu) and render geometry to human-readable PNG and vector SVG
-python mos2_fet_devsim.py --plot-geometry
+mos2-fet --plot-geometry
 
 # Generate all COMSOL-equivalent figures
-python generate_comsol_equivalent_figures.py
+mos2-fet-figures
 
 # Build the self-contained HTML slide deck (embeds all DEVSIM figures as base64)
-python build_presentation.py
+mos2-fet-presentation
 ```
 
 All generated outputs (figures, VTK files, presentation HTML) are written to `output/`.
 
-Running `python mos2_fet_devsim.py` executes the complete fallback-free validation sequence:
+Running `mos2-fet` executes the complete fallback-free validation sequence:
 
 - zero-bias equilibrium,
 - equilibrium gate continuation ($V_G = 0 \to 0.1\ \mathrm{V}$),
@@ -345,7 +357,7 @@ Coupled 2D Poisson + Scharfetter–Gummel drift-diffusion across a $0.7\ \mathrm
 
 ## 7. Current validation status
 
-The default validation suite (`python mos2_fet_devsim.py`, $R_c = 0$) verifies that:
+The default validation suite (`mos2-fet`, $R_c = 0$) verifies that:
 
 - the mesh is created with `channel`, `gate_oxide`, `substrate`, `gate_electrode`, and `ambient` regions;
 - full-boundary `source`, `drain`, and planar top `gate` contacts are recognized;

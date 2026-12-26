@@ -28,9 +28,7 @@ import matplotlib.pyplot as plt
 import matplotlib.patches as patches
 import matplotlib.ticker as mticker
 
-from mos2_fet_devsim import MoS2FETConfig, MoS2FETSimulation, OUTPUT_DIR, ASSETS_DIR
-
-HERE = os.path.dirname(os.path.abspath(__file__))
+from mos2_fet.mos2_fet_devsim import MoS2FETConfig, MoS2FETSimulation, OUTPUT_DIR, ASSETS_DIR
 
 Q = 1.602176634e-19
 EPS0 = 8.8541878128e-14
@@ -103,7 +101,7 @@ def make_geometry_diagram():
 
 def make_mesh_visualization():
     """Generate mesh visualization from the actual DEVSIM device geometry via VTK export."""
-    from mos2_fet_devsim import render_vtk_device_geometry
+    from mos2_fet.mos2_fet_devsim import render_vtk_device_geometry
     cfg = MoS2FETConfig()
     sim = MoS2FETSimulation(cfg)
     sim.build_mesh()
