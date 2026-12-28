@@ -68,7 +68,7 @@ def comsol_cfg(N_doping=1.0e18, L_ch_nm=3500.0, L_c_nm=1166.7, mesh_scale=2.0):
         sheet_doping=N_doping * (t_ch_nm * NM),
         bandgap_ev=2.4, electron_affinity_ev=4.0,
         mesh_scale=mesh_scale, equilibrium_only=True,
-        crossed_diagonals=True,
+        use_gmsh_mesh=True,
     )
 
 
