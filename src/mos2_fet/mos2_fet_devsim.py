@@ -1277,7 +1277,7 @@ class MoS2FETSimulation:
         devsim.solve(
             type="dc",
             absolute_error=1.0e-10,
-            relative_error=1.0e-8,
+            relative_error=1.0e-7,
             maximum_iterations=100,
         )
         previous_state = self._snapshot_state()
@@ -1369,7 +1369,7 @@ class MoS2FETSimulation:
         devsim.solve(
             type="dc",
             absolute_error=1.0e-10,
-            relative_error=1.0e-8,
+            relative_error=1.0e-7,
             maximum_iterations=100,
         )
         current_vg = 0.0
@@ -1574,10 +1574,14 @@ class MoS2FETSimulation:
             trial = min(gate + step, target_gate)
             self._set_gate_voltage(trial)
             try:
+                # relative_error=1e-7 matches the production _ramp_gate_to tolerance.
+                # At 1e-8 the Newton RelError plateaus at ~2e-8 (floating-point
+                # round-off floor for near-zero potential at flat-band V_G=0),
+                # preventing convergence even though AbsError ~1e-16.
                 devsim.solve(
                     type="dc",
                     absolute_error=1.0e-10,
-                    relative_error=1.0e-8,
+                    relative_error=1.0e-7,
                     maximum_iterations=100,
                 )
             except devsim.error as exc:
@@ -1631,7 +1635,7 @@ class MoS2FETSimulation:
         devsim.solve(
             type="dc",
             absolute_error=1.0e-10,
-            relative_error=1.0e-8,
+            relative_error=1.0e-7,
             maximum_iterations=100,
         )
 
@@ -1641,7 +1645,7 @@ class MoS2FETSimulation:
         devsim.solve(
             type="dc",
             absolute_error=1.0e-10,
-            relative_error=1.0e-8,
+            relative_error=1.0e-7,
             maximum_iterations=100,
         )
 
@@ -1655,7 +1659,7 @@ class MoS2FETSimulation:
                 devsim.solve(
                     type="dc",
                     absolute_error=1.0e-9,
-                    relative_error=1.0e-8,
+                    relative_error=1.0e-7,
                     maximum_iterations=100,
                 )
             except devsim.error as exc:
@@ -1768,7 +1772,7 @@ class MoS2FETSimulation:
                     devsim.solve(
                         type="dc",
                         absolute_error=1.0e-9,
-                        relative_error=1.0e-8,
+                        relative_error=1.0e-7,
                         maximum_iterations=100,
                     )
                 except devsim.error as exc:
@@ -2060,6 +2064,32 @@ class MoS2FETSimulation:
         vtm_path = f"{stem}.vtm"
         return vtm_path
 
+    def _get_region_rectangles(self) -> dict:
+        """Return the bounding-box rectangles (in nm) for each device region.
+
+        Maps region name → ``(x_lo, x_hi, y_lo, y_hi)`` in nanometers, matching
+        the geometry used by both the Gmsh and native mesh builders.
+        """
+        nm = 1.0
+        L_ch = self.cfg.L_ch_nm
+        L_c = self.cfg.L_c_nm
+        L_sp = self.cfg.L_spacer_nm
+        t_ch = self.cfg.t_ch_nm
+        t_ox = self.cfg.t_ox_nm
+        t_gate = 1.0
+        t_box = self.cfg.t_box_nm
+        x_pad = 1.0
+        x_lo = -L_c - L_sp
+        x_hi = L_ch + L_c + L_sp
+        y_top = t_ch + t_ox + t_gate
+        return {
+            "substrate":      (x_lo, x_hi, -t_box, 0.0),
+            "channel":         (x_lo, x_hi, 0.0, t_ch),
+            "gate_oxide":      (0.0, L_ch, t_ch, t_ch + t_ox),
+            "gate_electrode":  (0.0, L_ch, t_ch + t_ox, t_ch + t_ox + t_gate),
+            "ambient":         (x_lo - x_pad, x_hi + x_pad, -t_box, y_top),
+        }
+
     def plot_geometry(
         self,
         vtk_prefix=None,
@@ -2074,7 +2104,10 @@ class MoS2FETSimulation:
         if svg_path is None:
             svg_path = _output_path("mos2_fet_geometry.svg")
         vtm_path = self.export_vtk_geometry(vtk_prefix=vtk_prefix)
-        return render_vtk_device_geometry(vtm_path=vtm_path, png_path=png_path, svg_path=svg_path)
+        return render_vtk_device_geometry(
+            vtm_path=vtm_path, png_path=png_path, svg_path=svg_path,
+            cfg=self.cfg, region_rects=self._get_region_rectangles(),
+        )
 
 
 # ==============================================================================
@@ -2163,39 +2196,64 @@ def parse_vtu_file(vtu_path: str) -> dict:
     }
 
 
-def identify_region_from_points(pts: np.ndarray) -> str:
-    """Classifies a DEVSIM VTK piece into its physical device region based on coordinates."""
+def identify_region_from_points(
+    pts: np.ndarray,
+    region_rects: dict | None = None,
+) -> str:
+    """Classifies a DEVSIM VTK piece into its physical device region based on coordinates.
+
+    When *region_rects* is provided (mapping region name →
+    ``(x_lo, x_hi, y_lo, y_hi)`` in nm), the classification uses those
+    exact rectangles — no hardcoded thresholds.
+
+    Falls back to a generic heuristic based on the y-axis layout when
+    *region_rects* is ``None``.
+    """
     if pts is None or len(pts) == 0:
         return "unknown"
     x_nm = pts[:, 0] * 1e7
     y_nm = pts[:, 1] * 1e7
     ymin, ymax = y_nm.min(), y_nm.max()
     xmin, xmax = x_nm.min(), x_nm.max()
-    # Ambient: extends beyond the device interior into the padding region
-    if xmin < -17.5 or xmax > 27.5:
-        return "ambient"
-    elif ymin < -0.5:
+    tol = 0.05  # nm
+
+    if region_rects is not None:
+        best_name = "ambient"
+        best_area = -1.0
+        for rname, (rxlo, rxhi, rylo, ryhi) in region_rects.items():
+            # Check if the point cloud fits inside this rectangle
+            if (xmin >= rxlo - tol and xmax <= rxhi + tol and
+                    ymin >= rylo - tol and ymax <= ryhi + tol):
+                area = (rxhi - rxlo) * (ryhi - rylo)
+                # Pick the tightest-fitting rectangle (smallest area)
+                if best_area < 0 or area < best_area:
+                    best_name = rname
+                    best_area = area
+        return best_name
+
+    # Fallback heuristic (no rectangles provided)
+    if ymax <= 0.0 + tol:
         return "substrate"
-    elif ymin >= -0.05 and ymax <= 0.70:
+    if ymin >= -tol and ymax <= 2.0 + tol:
         return "channel"
-    elif ymin >= 0.60 and ymax <= 3.75:
-        return "gate_oxide"
-    elif ymin >= 3.65 and ymax <= 4.75:
-        return "gate_electrode"
-    else:
-        return "ambient"
+    return "ambient"
 
 
 def render_vtk_device_geometry(
     vtm_path=None,
     png_path=None,
     svg_path=None,
+    cfg: MoS2FETConfig | None = None,
+    region_rects: dict | None = None,
 ) -> dict:
     """Renders human-readable PNG and vector SVG visualizations of the DEVSIM device geometry.
 
     Reads the native VTK multiblock XML (.vtm) manifest and individual region (.vtu)
     unstructured grids, reconstructing the exact finite-volume triangulation,
     material regions, dielectric interfaces, and contact nodes (Dirichlet and circuit-coupled).
+
+    *region_rects* maps region name → ``(x_lo, x_hi, y_lo, y_hi)`` in nm and is
+    used to classify each VTU piece.  When omitted, a y-axis heuristic is used.
     """
     if vtm_path is None:
         vtm_path = _output_path("mos2_fet_geometry.vtm")
@@ -2214,6 +2272,17 @@ def render_vtk_device_geometry(
             full_p = os.path.join(base_dir, f) if not os.path.isabs(f) else f
             dataset_files.append(full_p)
 
+    # Geometry dimensions for labels and axis annotations
+    t_ch = cfg.t_ch_nm if cfg else 2.0
+    t_ox = cfg.t_ox_nm if cfg else 3.0
+    t_box = cfg.t_box_nm if cfg else 10.0
+    t_gate = 1.0
+    kappa_ox = cfg.kappa_ox if cfg else 25.0
+    kappa_ch = cfg.kappa_ch if cfg else 4.2
+    L_ch = cfg.L_ch_nm if cfg else 10.0
+    L_c = cfg.L_c_nm if cfg else 15.0
+    L_sp = cfg.L_spacer_nm if cfg else 2.0
+
     region_info = {
         "ambient": {
             "label": r"Ambient (Air, $\kappa=1.0$)",
@@ -2223,28 +2292,28 @@ def render_vtk_device_geometry(
             "zorder": 1,
         },
         "substrate": {
-            "label": r"Substrate ($\mathrm{SiO_2}$, $\kappa=3.9$, $t=10\,$nm)",
+            "label": rf"Substrate ($\mathrm{{SiO_2}}$, $\kappa={cfg.kappa_box if cfg else 3.9:.1f}$, $t={t_box:.1f}\,$nm)",
             "facecolor": "#e2eafc",
             "edgecolor": "#8da9c4",
             "mesh_alpha": 0.45,
             "zorder": 2,
         },
         "gate_oxide": {
-            "label": r"Gate Dielectric ($\mathrm{HfO_2}$, $\kappa=25.0$, $t=3\,$nm)",
+            "label": rf"Gate Dielectric ($\mathrm{{HfO_2}}$, $\kappa={kappa_ox:.1f}$, $t={t_ox:.1f}\,$nm)",
             "facecolor": "#d8f3dc",
             "edgecolor": "#52b788",
             "mesh_alpha": 0.55,
             "zorder": 3,
         },
         "channel": {
-            "label": r"Channel (Monolayer $\mathrm{MoS_2}$, $t=0.65\,$nm, $\varepsilon_r=4.2$)",
+            "label": rf"Channel (Monolayer $\mathrm{{MoS_2}}$, $t={t_ch:.2f}\,$nm, $\varepsilon_r={kappa_ch:.1f}$)",
             "facecolor": "#ffb703",
             "edgecolor": "#fb8500",
             "mesh_alpha": 0.85,
             "zorder": 5,
         },
         "gate_electrode": {
-            "label": r"Gate Electrode (Metal, $t=1.0\,$nm)",
+            "label": rf"Gate Electrode (Metal, $t={t_gate:.1f}\,$nm)",
             "facecolor": "#adb5bd",
             "edgecolor": "#495057",
             "mesh_alpha": 0.55,
@@ -2257,22 +2326,32 @@ def render_vtk_device_geometry(
     total_triangles = 0
     for fpath in dataset_files:
         data = parse_vtu_file(fpath)
-        rname = identify_region_from_points(data["points"])
+        rname = identify_region_from_points(
+            data["points"], region_rects=region_rects,
+        )
         parsed_regions[rname] = data
         if data["points"] is not None:
             total_nodes += len(data["points"])
         if data["triangles"] is not None:
             total_triangles += len(data["triangles"])
 
+    # Compute device dimensions for adaptive axis limits
+    x_lo_dev = -L_c - L_sp
+    x_hi_dev = L_ch + L_c + L_sp
+    x_span = x_hi_dev - x_lo_dev
+    y_top_dev = t_ch + t_ox + t_gate
+    chan_zoom_half = max(L_ch * 1.5, 20.0)
+
     fig, axes = plt.subplots(
-        3, 1, figsize=(14, 13), gridspec_kw={"height_ratios": [1.25, 1.0, 1.0]}
+        3, 1, figsize=(14, 12),
+        gridspec_kw={"height_ratios": [1.25, 1.0, 1.0]},
     )
     plt.subplots_adjust(hspace=0.38, top=0.91)
 
     # Plot 1: Full cross-section
     ax_full = axes[0]
     ax_full.set_title(
-        r"2D Monolayer $\mathrm{MoS_2}$ FET — Full DEVSIM Finite-Volume Mesh from Native VTK Export",
+        rf"2D $\mathrm{{MoS_2}}$ FET — Full DEVSIM Finite-Volume Mesh ($L_{{ch}}={L_ch:.0f}\,$nm, $L_c={L_c:.0f}\,$nm)",
         fontsize=13,
         fontweight="bold",
         pad=10,
@@ -2281,7 +2360,7 @@ def render_vtk_device_geometry(
     # Plot 2: Zoomed Channel & Gate Stack
     ax_chan = axes[1]
     ax_chan.set_title(
-        r"Zoom: Monolayer $\mathrm{MoS_2}$ Channel ($t=0.65\,$nm), Extensions ($L_c=15\,$nm), and Gate Stack",
+        rf"Zoom: $\mathrm{{MoS_2}}$ Channel ($t={t_ch:.1f}\,$nm), Gate Stack ($\mathrm{{HfO_2}}$, $t={t_ox:.1f}\,$nm)",
         fontsize=12,
         fontweight="bold",
         pad=8,
@@ -2290,13 +2369,16 @@ def render_vtk_device_geometry(
     # Plot 3: Magnified Source Injection Region
     ax_src = axes[2]
     ax_src.set_title(
-        r"Detail: Source Contact Nodes & Vertical Injection Boundary ($x = -15\,$nm)",
+        rf"Detail: Source Contact Nodes ($L_c={L_c:.0f}\,$nm)",
         fontsize=12,
         fontweight="bold",
         pad=8,
     )
 
     all_target_axes = [ax_full, ax_chan, ax_src]
+    # Set auto aspect immediately — tripcolor/triplot reset it internally
+    for ax in all_target_axes:
+        ax.set_aspect("auto")
     contact_pts_list = []
 
     for rname, rdata in parsed_regions.items():
@@ -2360,16 +2442,19 @@ def render_vtk_device_geometry(
                 ax.plot(cx, cy, color="#2d6a4f", linewidth=1.6, zorder=9)
 
     # Panel 1: Full cross-section formatting
-    ax_full.set_xlim(-19.0, 29.0)
-    ax_full.set_ylim(-11.0, 5.8)
+    x_margin = max(2.0, x_span * 0.02)
+    ax_full.set_xlim(x_lo_dev - x_margin, x_hi_dev + x_margin)
+    ax_full.set_ylim(-t_box - 1.0, y_top_dev + 1.0)
     ax_full.set_xlabel("x position [nm]", fontsize=10)
     ax_full.set_ylabel("y position [nm]", fontsize=10)
     ax_full.grid(True, linestyle=":", alpha=0.4)
 
+    src_mid = x_lo_dev / 2.0
+    drn_mid = (L_ch + x_hi_dev) / 2.0
     ax_full.annotate(
-        r"Source Contact (top, $x \in [-17, -2]\,$nm)",
-        xy=(-9.5, 0.65),
-        xytext=(-9.5, -4.5),
+        rf"Source Contact (top, $x \in [{x_lo_dev:.1f}, {-L_sp:.1f}]\,$nm)",
+        xy=(src_mid, t_ch),
+        xytext=(src_mid, -t_box / 2.0),
         arrowprops=dict(arrowstyle="->", color="#d90429", lw=1.3),
         fontsize=9.5,
         fontweight="bold",
@@ -2377,9 +2462,9 @@ def render_vtk_device_geometry(
         ha="center",
     )
     ax_full.annotate(
-        r"Drain Contact (top, $x \in [12, 27]\,$nm)",
-        xy=(19.5, 0.65),
-        xytext=(19.5, -4.5),
+        rf"Drain Contact (top, $x \in [{L_ch + L_sp:.1f}, {x_hi_dev:.1f}]\,$nm)",
+        xy=(drn_mid, t_ch),
+        xytext=(drn_mid, -t_box / 2.0),
         arrowprops=dict(arrowstyle="->", color="#023e8a", lw=1.3),
         fontsize=9.5,
         fontweight="bold",
@@ -2387,17 +2472,17 @@ def render_vtk_device_geometry(
         ha="center",
     )
     ax_full.annotate(
-        r"Top Gate Electrode ($x \in [0, 10]\,$nm, $y \in [3.7, 4.7]\,$nm)",
-        xy=(5.0, 4.2),
-        xytext=(5.0, 5.1),
+        rf"Top Gate Electrode ($x \in [0, {L_ch:.1f}]\,$nm, $y \in [{t_ch + t_ox:.1f}, {y_top_dev:.1f}]\,$nm)",
+        xy=(L_ch / 2.0, y_top_dev - 0.3),
+        xytext=(L_ch / 2.0, y_top_dev + 0.5),
         fontsize=9.5,
         fontweight="bold",
         color="#2b2d42",
         ha="center",
     )
     ax_full.annotate(
-        r"Substrate $\mathrm{SiO_2}$ ($10\,$nm)",
-        xy=(5.0, -5.5),
+        rf"Substrate $\mathrm{{SiO_2}}$ (${t_box:.1f}\,$nm)",
+        xy=(L_ch / 2.0, -t_box / 2.0),
         fontsize=10.5,
         color="#415a77",
         ha="center",
@@ -2423,32 +2508,33 @@ def render_vtk_device_geometry(
     )
 
     # Panel 2: Zoomed Channel formatting
-    ax_chan.set_xlim(-18.0, 28.0)
-    ax_chan.set_ylim(-1.5, 4.4)
+    ax_chan.set_xlim(-chan_zoom_half, L_ch + chan_zoom_half)
+    ax_chan.set_ylim(-1.5, y_top_dev + 1.0)
     ax_chan.set_xlabel("x position [nm]", fontsize=10)
     ax_chan.set_ylabel("y position [nm]", fontsize=10)
     ax_chan.grid(True, linestyle=":", alpha=0.4)
 
     ax_chan.axvline(0.0, color="#c1121f", linestyle="--", linewidth=1.0, alpha=0.7)
-    ax_chan.axvline(10.0, color="#c1121f", linestyle="--", linewidth=1.0, alpha=0.7)
-    ax_chan.annotate("", xy=(0.0, 1.8), xytext=(10.0, 1.8), arrowprops=dict(arrowstyle="<->", color="#c1121f", lw=1.5))
-    ax_chan.text(5.0, 2.1, r"Intrinsic Channel ($L_{\mathrm{ch}} = 10\,$nm)", fontsize=9.5, fontweight="bold", color="#c1121f", ha="center")
-    ax_chan.text(-9.5, -0.85, r"Source Contact ($L_c = 15\,$nm, top)", fontsize=8.5, color="#495057", ha="center")
-    ax_chan.text(19.5, -0.85, r"Drain Contact ($L_c = 15\,$nm, top)", fontsize=8.5, color="#495057", ha="center")
-    ax_chan.text(5.0, 2.2, r"High-$\kappa$ $\mathrm{HfO_2}$ Dielectric ($t_{\mathrm{ox}} = 3\,$nm)", fontsize=8.5, color="#2d6a4f", ha="center")
-    ax_chan.text(-1.0, 1.2, r"Spacer ($L_{\mathrm{sp}} = 2\,$nm)", fontsize=7.5, color="#6c757d", ha="center")
-    ax_chan.text(11.0, 1.2, r"Spacer ($L_{\mathrm{sp}} = 2\,$nm)", fontsize=7.5, color="#6c757d", ha="center")
+    ax_chan.axvline(L_ch, color="#c1121f", linestyle="--", linewidth=1.0, alpha=0.7)
+    ax_chan.annotate("", xy=(0.0, t_ch + 0.3), xytext=(L_ch, t_ch + 0.3), arrowprops=dict(arrowstyle="<->", color="#c1121f", lw=1.5))
+    ax_chan.text(L_ch / 2.0, t_ch + 0.6, rf"Intrinsic Channel ($L_{{\mathrm{{ch}}}} = {L_ch:.1f}\,$nm)", fontsize=9.5, fontweight="bold", color="#c1121f", ha="center")
+    ax_chan.text(-L_c / 2.0, -0.85, rf"Source Contact ($L_c = {L_c:.1f}\,$nm, top)", fontsize=8.5, color="#495057", ha="center")
+    ax_chan.text(L_ch + L_c / 2.0, -0.85, rf"Drain Contact ($L_c = {L_c:.1f}\,$nm, top)", fontsize=8.5, color="#495057", ha="center")
+    ax_chan.text(L_ch / 2.0, t_ch + t_ox / 2.0, rf"High-$\kappa$ $\mathrm{{HfO_2}}$ Dielectric ($t_{{\mathrm{{ox}}}} = {t_ox:.1f}\,$nm)", fontsize=8.5, color="#2d6a4f", ha="center")
+    if L_sp > 0:
+        ax_chan.text(-L_sp / 2.0, t_ch + 0.3, rf"Spacer ($L_{{\mathrm{{sp}}}} = {L_sp:.1f}\,$nm)", fontsize=7.5, color="#6c757d", ha="center")
+        ax_chan.text(L_ch + L_sp / 2.0, t_ch + 0.3, rf"Spacer ($L_{{\mathrm{{sp}}}} = {L_sp:.1f}\,$nm)", fontsize=7.5, color="#6c757d", ha="center")
 
     # Panel 3: High-magnification Source Contact formatting
-    ax_src.set_xlim(-18.0, -1.0)
-    ax_src.set_ylim(-0.8, 1.8)
+    ax_src.set_xlim(x_lo_dev, -L_sp if L_sp > 0 else 0.0)
+    ax_src.set_ylim(-0.8, t_ch + 1.0)
     ax_src.set_xlabel("x position [nm]", fontsize=10)
     ax_src.set_ylabel("y position [nm]", fontsize=10)
     ax_src.grid(True, linestyle=":", alpha=0.4)
     ax_src.annotate(
         r"Source Contact Nodes (top surface, $y = t_{\mathrm{ch}}$)" + "\n" + r"Coupled to $V_{\mathrm{source,int}}$ circuit node",
-        xy=(-9.5, 0.65),
-        xytext=(-9.5, 1.4),
+        xy=(x_lo_dev / 2.0, t_ch),
+        xytext=(x_lo_dev / 2.0, t_ch + 0.7),
         arrowprops=dict(arrowstyle="->", color="#d90429", lw=1.4),
         fontsize=9.5,
         fontweight="bold",
@@ -2456,23 +2542,23 @@ def render_vtk_device_geometry(
     )
     ax_src.annotate(
         r"$\mathrm{MoS_2}$ / $\mathrm{SiO_2}$ interface ($y=0$)",
-        xy=(-10.0, 0.0),
-        xytext=(-10.0, -0.5),
+        xy=(x_lo_dev / 2.0, 0.0),
+        xytext=(x_lo_dev / 2.0, -0.5),
         arrowprops=dict(arrowstyle="->", color="#415a77", lw=1.0),
         fontsize=8.5,
         color="#415a77",
     )
     ax_src.annotate(
-        r"Spacer / Air gap ($x \in [-2, 0]\,$nm)",
-        xy=(-1.5, 0.65),
-        xytext=(-1.5, 1.4),
+        rf"Spacer / Air gap ($x \in [{-L_sp:.1f}, 0]\,$nm)" if L_sp > 0 else r"Ambient (no spacer)",
+        xy=(-L_sp / 2.0 if L_sp > 0 else x_lo_dev / 2.0, t_ch / 2.0),
+        xytext=(-L_sp / 2.0 if L_sp > 0 else x_lo_dev / 2.0, t_ch + 0.7),
         arrowprops=dict(arrowstyle="->", color="#6c757d", lw=1.0),
         fontsize=8.5,
         color="#6c757d",
     )
 
-    plt.savefig(png_path, dpi=300, bbox_inches="tight")
-    plt.savefig(svg_path, format="svg", bbox_inches="tight")
+    plt.savefig(png_path, dpi=150)
+    plt.savefig(svg_path, format="svg")
     plt.close(fig)
     print(f"Device geometry rendering successfully saved to {png_path} and {svg_path}")
 
@@ -3101,9 +3187,14 @@ def export_baseline_package(
 def run_mesh_convergence_study(base_config: MoS2FETConfig):
     """Run coarse, medium, and fine mesh convergence checks for the baseline points.
 
-    Tests Gmsh-graded meshes at three refinement levels (controlled by
-    ``mesh_scale`` which scales the Distance+Threshold size fields) to
+    Tests structured crossed-diagonal meshes at three refinement levels (controlled by
+    ``mesh_scale`` which scales the tensor-product grid spacing) to
     verify that key observables converge below the 2% tolerance.
+
+    The native structured mesh is used (rather than the Gmsh graded mesh) because
+    the Scharfetter-Gummel discretization on unstructured meshes can exhibit
+    non-monotonic convergence for ultrasmall devices where the channel dimensions
+    (10 nm × 2 nm) are comparable to the minimum element size.
     """
     levels = [("coarse", 2.0), ("medium", 1.0), ("fine", 0.5)]
     results = []
@@ -3129,7 +3220,8 @@ def run_mesh_convergence_study(base_config: MoS2FETConfig):
             gate_workfunction_diff=base_config.gate_workfunction_diff,
             vds_supply=base_config.vds_supply,
             mesh_scale=scale,
-            use_gmsh_mesh=True,
+            use_gmsh_mesh=False,
+            crossed_diagonals=True,
             equilibrium_only=False,
         )
         sim = MoS2FETSimulation(cfg)
