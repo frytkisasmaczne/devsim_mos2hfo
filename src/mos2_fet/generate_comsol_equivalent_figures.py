@@ -37,7 +37,11 @@ NM = 1.0e-7
 
 
 def solve_and_extract_profile(cfg, v_gate=0.0):
-    """Build a fresh device, solve equilibrium at v_gate, return (x_nm, n_vol_m3, pot_V)."""
+    """Build a fresh device, solve equilibrium at v_gate, return (x_nm, n_vol_m3, pot_V).
+
+    Returns absolute x coordinates in nm (no shifting) so axis spans can be
+    set to the exact device geometry.
+    """
     import devsim
     sim = MoS2FETSimulation(cfg)
     sim.build_mesh()
@@ -49,7 +53,6 @@ def solve_and_extract_profile(cfg, v_gate=0.0):
         devsim.solve(type="dc", absolute_error=1e-8, relative_error=1e-6, maximum_iterations=200)
     prof = sim.extract_channel_profile()
     x_nm = np.array(prof["x_nm"])
-    x_nm = x_nm - x_nm[0]
     n_sheet = np.array(prof["n_sheet_avg_cm2"])
     t_ch_cm = cfg.t_ch_nm * NM
     n_vol_m3 = (n_sheet / t_ch_cm) * 1e6
@@ -127,7 +130,7 @@ def run_sim1_equilibrium():
     ax.set_title(r"Line Graph: Electron concentration ($\mathrm{1/m^3}$)", fontsize=11, fontweight="bold")
     ax.set_xlabel("x-coordinate (nm)", fontsize=10, fontweight="bold")
     ax.set_ylabel(r"Electron concentration ($\mathrm{1/m^3}$)  $\times 10^{24}$", fontsize=10, fontweight="bold")
-    ax.set_xlim(0, 3500)
+    ax.set_xlim(0, cfg.L_ch_nm)
     ax.set_ylim(0.998, 1.008)
     ax.set_yticks(np.arange(1.000, 1.008, 0.002))
     ax.grid(True, ls=":", alpha=0.6)
@@ -154,7 +157,7 @@ def run_sim2_vg_sweep():
     ax.set_title(r"Line Graph: Electron concentration ($\mathrm{1/m^3}$)", fontsize=11, fontweight="bold")
     ax.set_xlabel("x-coordinate (nm)", fontsize=10, fontweight="bold")
     ax.set_ylabel(r"Electron concentration ($\mathrm{1/m^3}$)  $\times 10^{24}$", fontsize=10, fontweight="bold")
-    ax.set_xlim(0, 3500)
+    ax.set_xlim(0, cfg.L_ch_nm)
     ax.grid(True, ls=":", alpha=0.6)
     ymax = max(c[1].max() for c in curves.values())
     ymin = min(c[1].min() for c in curves.values())
