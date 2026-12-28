@@ -20,6 +20,8 @@ pip install -e .
 mos2-fet
 ```
 
+> **Windows note:** DEVSIM requires a BLAS/LAPACK math library at runtime. On Windows, `scipy_openblas32` is installed automatically as a dependency and provides the needed DLLs. If you see `MISSING DLL` errors, ensure the package is installed (`pip install scipy_openblas32`) or set `DEVSIM_MATH_LIBS` to point to an alternative BLAS/LAPACK build (e.g. Intel MKL).
+
 ## Project layout
 
 ```

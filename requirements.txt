@@ -17,5 +17,6 @@ pillow==13.0.0
 pyparsing==3.3.3
 python-dateutil==4.0.0
 scipy==1.18.1
+scipy_openblas32==0.3.34.481.8
 typing_extensions==4.16.0
 tzdata==2026.6
