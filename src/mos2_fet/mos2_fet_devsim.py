@@ -592,7 +592,8 @@ class MoS2FETSimulation:
 
             # --- Generate 2D mesh and write to temporary MSH v2.2 file ---
             gmsh.model.mesh.generate(2)
-            msh_path = os.path.join(tempfile.gettempdir(), "mos2_fet_gmsh.msh")
+            msh_fd, msh_path = tempfile.mkstemp(suffix=".msh", prefix="mos2_fet_gmsh_")
+            os.close(msh_fd)
             gmsh.write(msh_path)
         finally:
             gmsh.finalize()
@@ -620,7 +621,10 @@ class MoS2FETSimulation:
         devsim.finalize_mesh(mesh=gmsh_mesh_name)
         devsim.create_device(mesh=gmsh_mesh_name, device=self.device_name)
 
-        os.unlink(msh_path)
+        try:
+            os.unlink(msh_path)
+        except OSError:
+            pass
 
     def build_mesh(self):
         """Generates a 2D mesh with COMSOL-style boundary refinement.
